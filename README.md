@@ -307,6 +307,57 @@ print(answer.cases)     # 根拠にした事例
 - **回答の確認**: 指示していても、記事にない連絡先や窓口が回答に加わることがあります。実際の業務で使う前に、回答の内容を確認してください。
 - **エラー**: APIエラーは `anthropic.APIError`、空の回答や途中で切れた回答は `benchmark.UnusableResponseError` として発生します。
 
+### 問い合わせ記録のグラフをたどるRAG(graph_rag.py)
+
+書籍の第6章にあるLinkedInの例(`code/ch06-rag_block10.py`)の流れを、動く形にしたサンプルです。書籍のコードは説明用で、単体では動きません。`anthropic`、`sentence-transformers`、`chromadb`、`python-dotenv` のほか、`networkx` が必要です。
+
+```bash
+pip install networkx
+
+# 付属の使用例を実行(APIを1回呼び出します)
+python graph_rag.py
+```
+
+次の順に処理します。
+
+1. 症状の似た問い合わせを、類似度検索で最大3件探す。見つからなければ、APIは呼ばず、窓口への問い合わせを案内する
+2. 見つかった記録から、「関連する問い合わせ」と「共通の原因」のつながりを2段階までたどる
+3. 関連度の高い順に、最大5件に絞る
+4. 絞った記録をもとに回答する
+
+「CS-108の対応で解消」のように、対処法が別の記録に書かれている場合でも、つながりをたどって答えられます。付属の記録は架空のものです。自分の記録を使う場合は、次のように渡します。
+
+```python
+import os
+
+import anthropic
+
+from graph_rag import GraphRAG, Ticket
+
+tickets = [
+    # Ticket(番号, 製品, 症状, 原因, 対処, 関連する問い合わせの番号)
+    Ticket("T-1", "予約サイト", "予約ボタンを押しても反応しない",
+           "在庫システムの停止", "T-2の対応で解消", ("T-2",)),
+    Ticket("T-2", "在庫システム", "夜間の集計が終わらない",
+           "一時ファイルがたまっていた", "stockctl clean を実行する"),
+    Ticket("T-3", "会員証アプリ", "バーコードが表示されない",
+           "画面の明るさが低すぎた", "明るさを上げて開き直す"),
+]
+
+client = anthropic.Anthropic(api_key=os.environ["ANTHROPIC_API_KEY"])
+rag = GraphRAG(client, tickets, min_similarity=0.81)
+
+answer = rag.answer("予約のボタンが押せません。どうすれば直りますか?")
+print(answer.text)        # 回答
+print(answer.ticket_ids)  # 回答のために渡した記録の番号(関連度の高い順)
+```
+
+- **つながりの作り方**: 共通の原因は、`cause` の文章が完全に同じ記録どうしをつなぎます。同じ原因は同じ書き方にそろえてください。
+- **類似度の下限**: 既定値の0.81は、付属の記録に合わせた値です。記録を変えたら、関連する質問と無関係な質問の類似度を調べて決め直してください。
+- **渡す記録**: `ticket_ids` には、質問と関係の薄い記録が混ざることがあります。実際に根拠にした番号は、回答の文中に書くよう指示しています。
+- **回答の確認**: 記録にない手順が回答に加わることがあります。実際の業務で使う前に、回答の内容を確認してください。
+- **エラー**: `support_rag.py` と同じく、APIエラーは `anthropic.APIError`、空の回答や途中で切れた回答は `benchmark.UnusableResponseError` として発生します。
+
 ## ディレクトリ構成
 
 ```
@@ -318,6 +369,7 @@ print(answer.cases)     # 根拠にした事例
 ├── main_experiment.py     # 実験の一括実行
 ├── parallel_experiment.py # API呼び出しの並列実行
 ├── support_rag.py         # 会話の流れを踏まえて答えるRAGの例
+├── graph_rag.py           # 問い合わせ記録のグラフをたどるRAGの例
 ├── monitoring.py          # 実験のログの記録
 ├── custom_config.py       # 実験の設定
 ├── test_dataset.py        # 実験に使う質問と文書(架空)
