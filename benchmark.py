@@ -2,7 +2,7 @@ import copy
 import re
 import unicodedata
 import uuid
-from typing import List, Dict, Any
+from typing import List, Dict, Any, Tuple
 
 import anthropic
 
@@ -20,15 +20,31 @@ THOUSANDS_SEPARATOR = re.compile(r"(?<=\d),(?=\d{3}(?!\d))")
 class UnusableResponseError(Exception):
     """応答が空、途中で切れた、または拒否されたため採点できない"""
 
-    def __init__(self, stop_reason: Any, text: str):
+    def __init__(self, stop_reason: Any, text: str, usage: Any):
         super().__init__(f"unusable response (stop_reason={stop_reason})")
         self.text = text
+        self.usage = usage
 
 
 def normalize_text(text: str) -> str:
     """全角/半角、大文字/小文字、数値の桁区切りの違いを吸収する"""
     normalized = unicodedata.normalize("NFKC", text).lower()
     return THOUSANDS_SEPARATOR.sub("", normalized)
+
+
+def contains_term(text: str, term: str) -> bool:
+    """表記の違いを吸収して、textにtermが含まれるかを調べる
+
+    termの端が数字なら、別の数値の一部（「137日」の中の「37日」など）には
+    一致させない。
+    """
+    normalized_term = normalize_text(term)
+    pattern = re.escape(normalized_term)
+    if normalized_term[:1].isdigit():
+        pattern = r"(?<!\d)(?<!\d\.)" + pattern
+    if normalized_term[-1:].isdigit():
+        pattern += r"(?!\d)(?!\.\d)"
+    return re.search(pattern, normalize_text(text)) is not None
 
 
 class ContextEngineeringBenchmark:
@@ -93,20 +109,37 @@ class ContextEngineeringBenchmark:
         呼び出しに失敗した場合は score を None にし、0点の回答と区別する。
         """
         try:
-            response = self._call_model(
+            response, usage = self._call_model(
                 model=model, prompt=case['prompt'], context=context
             )
         except UnusableResponseError as e:
             print(f"Response not scored (prompt_id={case['id']}): {e}")
-            return {'response': e.text, 'score': None, 'error': str(e)}
+            return {
+                'response': e.text, 'score': None, 'error': str(e),
+                **self._token_counts(e.usage)
+            }
         except anthropic.APIError as e:
             print(f"API call failed (prompt_id={case['id']}): {e}")
-            return {'response': None, 'score': None, 'error': str(e)}
+            return {
+                'response': None, 'score': None, 'error': str(e),
+                'input_tokens': None, 'output_tokens': None
+            }
         score = self._evaluate_response(response, case['expected'])
-        return {'response': response, 'score': score, 'error': None}
+        return {
+            'response': response, 'score': score, 'error': None,
+            **self._token_counts(usage)
+        }
 
-    def _call_model(self, model: str, prompt: str, context: str) -> str:
-        """モデル呼び出し（失敗時は例外を送出）"""
+    @staticmethod
+    def _token_counts(usage: Any) -> Dict[str, int]:
+        """APIが返した実際のトークン数（output_tokensは思考の分も含む）"""
+        return {
+            'input_tokens': usage.input_tokens,
+            'output_tokens': usage.output_tokens
+        }
+
+    def _call_model(self, model: str, prompt: str, context: str) -> Tuple[str, Any]:
+        """モデルを呼び出し、(回答, usage)を返す（失敗時は例外を送出）"""
         full_prompt = (
             RAG_PROMPT_TEMPLATE.format(context=context, prompt=prompt)
             if context else prompt
@@ -120,8 +153,8 @@ class ContextEngineeringBenchmark:
             block.text for block in message.content if block.type == "text"
         )
         if not text or message.stop_reason not in COMPLETE_STOP_REASONS:
-            raise UnusableResponseError(message.stop_reason, text)
-        return text
+            raise UnusableResponseError(message.stop_reason, text, message.usage)
+        return text, message.usage
 
     def _validate_test_cases(self, test_cases: List[Dict]) -> List[Dict]:
         """API料金が発生する前に、採点できないケースを検出する"""
@@ -154,8 +187,7 @@ class ContextEngineeringBenchmark:
         """レスポンス評価（カスタマイズ可能）"""
         # 簡単な例: キーワード一致ベースのスコア
         keywords = expected['keywords']
-        normalized = normalize_text(response)
-        matches = sum(1 for kw in keywords if normalize_text(kw) in normalized)
+        matches = sum(1 for kw in keywords if contains_term(response, kw))
         return matches / len(keywords)
 
     def _build_context(self, relevant_docs: List[str]) -> str:
