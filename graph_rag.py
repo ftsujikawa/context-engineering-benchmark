@@ -7,17 +7,15 @@ import os
 import uuid
 from collections import defaultdict
 from dataclasses import dataclass
-from typing import Any, Dict, List, Tuple
+from typing import Dict, List, Tuple
 
 import anthropic
 import networkx as nx
 from dotenv import load_dotenv
 
-from benchmark import COMPLETE_STOP_REASONS, UnusableResponseError
+from llm_client import generate_text
 from rag_system import RAGSystem
 
-MODEL = "claude-haiku-5-5"
-MAX_TOKENS = 4096
 SEED_TOP_K = 3  # グラフをたどる起点にする、症状の似た問い合わせの最大数
 MAX_HOPS = 2
 HOP_DECAY = 0.95  # 1段階離れるごとに関連度へ掛ける値
@@ -161,7 +159,9 @@ class GraphRAG:
         tickets = self.retrieve(question)
         if not tickets:
             return GraphAnswer(NO_INFORMATION_MESSAGE, [])
-        text = self._generate(self._build_prompt(question, tickets))
+        text = generate_text(
+            self.client, ANSWER_SYSTEM_PROMPT, self._build_prompt(question, tickets)
+        )
         return GraphAnswer(text, [ticket.id for ticket in tickets])
 
     @staticmethod
@@ -172,18 +172,6 @@ class GraphRAG:
             for t in tickets
         )
         return f"<tickets>\n{records}\n</tickets>\n\n<question>\n{question}\n</question>"
-
-    def _generate(self, prompt: str) -> str:
-        message: Any = self.client.messages.create(
-            model=MODEL,
-            max_tokens=MAX_TOKENS,
-            system=ANSWER_SYSTEM_PROMPT,
-            messages=[{"role": "user", "content": prompt}]
-        )
-        text = "".join(b.text for b in message.content if b.type == "text").strip()
-        if not text or message.stop_reason not in COMPLETE_STOP_REASONS:
-            raise UnusableResponseError(message.stop_reason, text, message.usage)
-        return text
 
 
 def main() -> None:

@@ -7,17 +7,16 @@ import os
 import re
 import uuid
 from dataclasses import dataclass
-from typing import Any, Dict, List, Optional, Set, Tuple
+from typing import Dict, List, Optional, Set, Tuple
 
 import anthropic
 import pandas as pd
 from dotenv import load_dotenv
 
-from benchmark import COMPLETE_STOP_REASONS, UnusableResponseError, normalize_text
+from benchmark import normalize_text
+from llm_client import generate_text
 from rag_system import RAGSystem
 
-MODEL = "claude-haiku-5-5"
-MAX_TOKENS = 4096
 COUNT_COLUMNS = {"completed": "完了件数", "late": "遅延件数", "cancelled": "取消件数"}
 MONTH_PATTERN = re.compile(r"\d{4}-(0[1-9]|1[0-2])")
 NUMBER_PATTERN = re.compile(r"(\d+(?:\.\d+)?)\s*(件|%|ポイント|年|月)?")
@@ -123,7 +122,8 @@ class ReportRAG:
         """
         facts = self.build_facts(request)
         template = self._templates.search(request.theme, top_k=1)[0]
-        text = self._generate(
+        text = generate_text(
+            self.client, REPORT_SYSTEM_PROMPT,
             f"<facts>\n{facts}\n</facts>\n\n<template>\n{template}\n</template>\n\n"
             f"<theme>\n{request.theme}\n</theme>"
         )
@@ -183,18 +183,6 @@ class ReportRAG:
             # 表示する値どうしの差と合うよう、丸めてから引く
             change = describe_change(round(value, 1) - round(before, 1), "ポイント")
         return f"{name}: {current_text}（前月は{before_text}、前月比は{change}）"
-
-    def _generate(self, prompt: str) -> str:
-        message: Any = self.client.messages.create(
-            model=MODEL,
-            max_tokens=MAX_TOKENS,
-            system=REPORT_SYSTEM_PROMPT,
-            messages=[{"role": "user", "content": prompt}]
-        )
-        text = "".join(b.text for b in message.content if b.type == "text").strip()
-        if not text or message.stop_reason not in COMPLETE_STOP_REASONS:
-            raise UnusableResponseError(message.stop_reason, text, message.usage)
-        return text
 
 
 def main() -> None:

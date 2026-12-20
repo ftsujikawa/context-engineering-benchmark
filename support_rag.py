@@ -7,16 +7,14 @@ import copy
 import os
 import uuid
 from dataclasses import dataclass
-from typing import Any, Dict, List
+from typing import Dict, List
 
 import anthropic
 from dotenv import load_dotenv
 
-from benchmark import COMPLETE_STOP_REASONS, UnusableResponseError
+from llm_client import generate_text
 from rag_system import RAGSystem
 
-MODEL = "claude-haiku-5-5"
-MAX_TOKENS = 4096
 ARTICLE_TOP_K = 3
 CASE_TOP_K = 2
 # 下の架空データで測って決めた値。文書を変えたら測り直すこと。
@@ -97,8 +95,9 @@ class SupportRAG:
         cases = self._cases.search(query, CASE_TOP_K, self.min_similarity)
         if not articles and not cases:
             return SupportAnswer(NO_INFORMATION_MESSAGE, summary, [], [])
-        text = self._generate(
-            ANSWER_SYSTEM_PROMPT, self._build_prompt(question, summary, articles, cases)
+        text = generate_text(
+            self.client, ANSWER_SYSTEM_PROMPT,
+            self._build_prompt(question, summary, articles, cases)
         )
         return SupportAnswer(text, summary, articles, cases)
 
@@ -124,8 +123,9 @@ class SupportRAG:
         transcript = "\n".join(
             f"{speakers[m['role']]}: {m['content']}" for m in conversation_history
         )
-        return self._generate(
-            SUMMARY_SYSTEM_PROMPT, f"<conversation>\n{transcript}\n</conversation>"
+        return generate_text(
+            self.client, SUMMARY_SYSTEM_PROMPT,
+            f"<conversation>\n{transcript}\n</conversation>"
         )
 
     @staticmethod
@@ -138,18 +138,6 @@ class SupportRAG:
             ("question", question),
         ]
         return "\n\n".join(f"<{tag}>\n{body}\n</{tag}>" for tag, body in sections)
-
-    def _generate(self, system: str, prompt: str) -> str:
-        message: Any = self.client.messages.create(
-            model=MODEL,
-            max_tokens=MAX_TOKENS,
-            system=system,
-            messages=[{"role": "user", "content": prompt}]
-        )
-        text = "".join(b.text for b in message.content if b.type == "text").strip()
-        if not text or message.stop_reason not in COMPLETE_STOP_REASONS:
-            raise UnusableResponseError(message.stop_reason, text, message.usage)
-        return text
 
 
 def main() -> None:
