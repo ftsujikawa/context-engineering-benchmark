@@ -75,8 +75,8 @@ class ContextEngineeringBenchmark:
         return results
 
     def run_rag_test(self, model: str, test_cases: List[Dict],
-                     knowledge_base: List[str]) -> List[Dict]:
-        """RAG適用での測定"""
+                     knowledge_base: List[str], top_k: int = 3) -> List[Dict]:
+        """RAG適用での測定（top_k: 1問あたりに渡す文書の最大数）"""
         test_cases = self._validate_test_cases(test_cases)
         # ベクトルデータベース構築
         rag_system = self._get_rag_system(knowledge_base)
@@ -84,7 +84,7 @@ class ContextEngineeringBenchmark:
         results = []
         for case in test_cases:
             # 関連文書の検索
-            scored_docs = rag_system.search_with_scores(case['prompt'], top_k=3)
+            scored_docs = rag_system.search_with_scores(case['prompt'], top_k=top_k)
             relevant_docs = [doc for doc, _ in scored_docs]
             # コンテキスト構築
             context = self._build_context(relevant_docs)
