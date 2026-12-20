@@ -1,12 +1,10 @@
 import copy
-
-import anthropic
-import pandas as pd
-from typing import List, Dict, Any
-import time
-import json
+import re
 import unicodedata
 import uuid
+from typing import List, Dict, Any
+
+import anthropic
 
 MAX_TOKENS = 4096
 # これ以外（max_tokens, refusal など）は回答が完結していないので採点しない
@@ -15,6 +13,8 @@ RAG_PROMPT_TEMPLATE = (
     "以下の文書を参考にして、質問に回答してください。\n\n"
     "{context}\n\n質問: {prompt}"
 )
+# 「38,000」のように、数字の後に3桁区切りで続くカンマ
+THOUSANDS_SEPARATOR = re.compile(r"(?<=\d),(?=\d{3}(?!\d))")
 
 
 class UnusableResponseError(Exception):
@@ -26,8 +26,9 @@ class UnusableResponseError(Exception):
 
 
 def normalize_text(text: str) -> str:
-    """全角/半角と大文字/小文字の違いを吸収する"""
-    return unicodedata.normalize("NFKC", text).lower()
+    """全角/半角、大文字/小文字、数値の桁区切りの違いを吸収する"""
+    normalized = unicodedata.normalize("NFKC", text).lower()
+    return THOUSANDS_SEPARATOR.sub("", normalized)
 
 
 class ContextEngineeringBenchmark:
