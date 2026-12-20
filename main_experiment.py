@@ -1,6 +1,8 @@
 # main_experiment.py
 import argparse
+import importlib.util
 import os
+import sys
 from typing import Dict, List, Optional
 
 import pandas as pd
@@ -12,6 +14,26 @@ from monitoring import ExperimentMonitor
 from test_dataset import knowledge_base, test_cases
 
 LOG_FILE = "experiment.log"
+# RAG測定で初めて読み込まれるパッケージ（import名: pipでの名前）
+RAG_PACKAGES = {
+    "chromadb": "chromadb",
+    "sentence_transformers": "sentence-transformers",
+}
+
+
+def check_packages(strategies: List[str]) -> None:
+    """測定の途中で止まって料金が無駄にならないよう、不足を先に検出する"""
+    if "rag" not in strategies:
+        return
+    missing = [
+        pip_name for module, pip_name in RAG_PACKAGES.items()
+        if importlib.util.find_spec(module) is None
+    ]
+    if missing:
+        raise RuntimeError(
+            f"RAG測定に必要なパッケージがありません: {', '.join(missing)}\n"
+            f"インストール: {sys.executable} -m pip install {' '.join(missing)}"
+        )
 
 
 def run_strategy(benchmark: ContextEngineeringBenchmark, strategy: str,
@@ -26,6 +48,7 @@ def run_strategy(benchmark: ContextEngineeringBenchmark, strategy: str,
 def run_full_experiment(config: Optional[ExperimentConfig] = None) -> List[Dict]:
     config = config or ExperimentConfig()
     config.validate()
+    check_packages(config.get_context_strategies())
     load_dotenv()
     api_key = os.environ.get("ANTHROPIC_API_KEY")
     if not api_key:
