@@ -4,6 +4,8 @@ from chromadb.errors import NotFoundError
 from sentence_transformers import SentenceTransformer
 
 EMBEDDING_MODEL = "intfloat/multilingual-e5-small"
+# 配布元の更新で検索結果が変わらないよう、モデルの版を固定する
+EMBEDDING_REVISION = "614241f622f53c4eeff9890bdc4f31cfecc418b3"
 # E5系モデルは、質問と文書に別々の接頭辞を付ける前提で学習されている
 QUERY_PREFIX = "query: "
 PASSAGE_PREFIX = "passage: "
@@ -11,7 +13,9 @@ PASSAGE_PREFIX = "passage: "
 
 class RAGSystem:
     def __init__(self):
-        self.embedding_model = SentenceTransformer(EMBEDDING_MODEL)
+        self.embedding_model = SentenceTransformer(
+            EMBEDDING_MODEL, revision=EMBEDDING_REVISION
+        )
         self.chroma_client = chromadb.Client(Settings(anonymized_telemetry=False))
         self.collection = None
 
@@ -22,9 +26,11 @@ class RAGSystem:
         chromadbのインメモリ領域は同じプロセス内で共有される。複数の
         RAGSystemを同時に使う場合は、collection_nameを分けること。
         """
-        self._validate_documents(documents)
+        self.validate_documents(documents)
+        passages = [PASSAGE_PREFIX + doc for doc in documents]
+        self._check_token_limit(passages)
         # 埋め込みに失敗しても既存のコレクションを失わないよう、先に計算する
-        embeddings = self._embed([PASSAGE_PREFIX + doc for doc in documents])
+        embeddings = self._embed(passages)
         try:
             self.chroma_client.delete_collection(name=collection_name)
         except NotFoundError:
@@ -84,7 +90,22 @@ class RAGSystem:
     def _embed(self, texts: list[str]) -> list[list[float]]:
         return self.embedding_model.encode(texts, normalize_embeddings=True).tolist()
 
-    def _validate_documents(self, documents: list[str]) -> None:
+    def _check_token_limit(self, passages: list[str]) -> None:
+        """上限を超えた部分は黙って切り捨てられ検索できないため、事前に検出する"""
+        limit = self.embedding_model.max_seq_length
+        token_ids = self.embedding_model.tokenizer(passages, verbose=False)["input_ids"]
+        too_long = [
+            f"#{i} ({len(ids)} tokens)"
+            for i, ids in enumerate(token_ids) if len(ids) > limit
+        ]
+        if too_long:
+            raise ValueError(
+                f"documents exceed the {limit}-token limit; "
+                f"split them first: {', '.join(too_long)}"
+            )
+
+    @staticmethod
+    def validate_documents(documents: list[str]) -> None:
         """文字列を直接渡すと1文字ずつ文書扱いになるため、事前に検出する"""
         if not isinstance(documents, (list, tuple)) or not documents:
             raise ValueError("documents must be a non-empty list of strings")

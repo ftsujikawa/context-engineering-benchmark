@@ -63,15 +63,13 @@ class ContextEngineeringBenchmark:
         """RAG適用での測定"""
         test_cases = self._validate_test_cases(test_cases)
         # ベクトルデータベース構築
-        rag_system = self._get_rag_system()
+        rag_system = self._get_rag_system(knowledge_base)
         rag_system.build_knowledge_base(knowledge_base, self._collection_name)
         results = []
         for case in test_cases:
             # 関連文書の検索
-            relevant_docs = rag_system.search(case['prompt'], top_k=3)
-            if not relevant_docs:
-                print(f"Warning: no relevant docs (prompt_id={case['id']}); "
-                      "sent without context")
+            scored_docs = rag_system.search_with_scores(case['prompt'], top_k=3)
+            relevant_docs = [doc for doc, _ in scored_docs]
             # コンテキスト構築
             context = self._build_context(relevant_docs)
             outcome = self._run_case(model, case, context=context)
@@ -81,7 +79,9 @@ class ContextEngineeringBenchmark:
                 'prompt_id': case['id'],
                 **outcome,
                 'context_length': len(context.split()),
-                'relevant_docs': len(relevant_docs)
+                'relevant_docs': len(relevant_docs),
+                # 無関係な質問にも必ず文書が返るため、検索の失敗はこの値の低さで探す
+                'top_similarity': scored_docs[0][1]
             }
             results.append(result)
             self.results.append(copy.deepcopy(result))
@@ -164,8 +164,10 @@ class ContextEngineeringBenchmark:
             f"[文書{i}]\n{doc}" for i, doc in enumerate(relevant_docs, start=1)
         )
 
-    def _get_rag_system(self) -> Any:
+    def _get_rag_system(self, knowledge_base: List[str]) -> Any:
+        from rag_system import RAGSystem
+        # モデルの読み込み（初回はダウンロード）の前に、入力の誤りを検出する
+        RAGSystem.validate_documents(knowledge_base)
         if self._rag_system is None:
-            from rag_system import RAGSystem
             self._rag_system = RAGSystem()
         return self._rag_system
