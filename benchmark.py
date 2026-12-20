@@ -2,14 +2,12 @@ import copy
 
 import anthropic
 import pandas as pd
-import numpy as np
-from collections import Counter
 from typing import List, Dict, Any
 import time
 import json
 import unicodedata
+import uuid
 
-NGRAM_SIZE = 2
 MAX_TOKENS = 4096
 # これ以外（max_tokens, refusal など）は回答が完結していないので採点しない
 COMPLETE_STOP_REASONS = ("end_turn", "stop_sequence")
@@ -37,6 +35,10 @@ class ContextEngineeringBenchmark:
         self.client = anthropic.Anthropic(api_key=api_key)
         # 1件ごとに追記するので、実行が中断してもここに途中結果が残る
         self.results = []
+        # 埋め込みモデルの読み込みは重いので、RAG測定で初めて必要になるまで遅らせる
+        self._rag_system = None
+        # chromadbの領域はプロセス内で共有されるため、他のインスタンスと名前を分ける
+        self._collection_name = f"benchmark-{uuid.uuid4().hex}"
 
     def run_zero_context_test(self, model: str, test_cases: List[Dict]) -> List[Dict]:
         """ゼロコンテキストでのベースライン測定"""
@@ -59,15 +61,13 @@ class ContextEngineeringBenchmark:
                      knowledge_base: List[str]) -> List[Dict]:
         """RAG適用での測定"""
         test_cases = self._validate_test_cases(test_cases)
-        self._validate_knowledge_base(knowledge_base)
         # ベクトルデータベース構築
-        vector_db = self._build_vector_db(knowledge_base)
+        rag_system = self._get_rag_system()
+        rag_system.build_knowledge_base(knowledge_base, self._collection_name)
         results = []
         for case in test_cases:
             # 関連文書の検索
-            relevant_docs = self._search_relevant_docs(
-                vector_db, case['prompt'], top_k=3
-            )
+            relevant_docs = rag_system.search(case['prompt'], top_k=3)
             if not relevant_docs:
                 print(f"Warning: no relevant docs (prompt_id={case['id']}); "
                       "sent without context")
@@ -149,13 +149,6 @@ class ContextEngineeringBenchmark:
                 )
         return cases
 
-    def _validate_knowledge_base(self, knowledge_base: List[str]) -> None:
-        """文字列を直接渡すと1文字ずつ文書扱いになるため、事前に検出する"""
-        if not isinstance(knowledge_base, (list, tuple)) or not knowledge_base:
-            raise ValueError("knowledge_base must be a non-empty list of strings")
-        if not all(isinstance(doc, str) and doc.strip() for doc in knowledge_base):
-            raise ValueError("knowledge_base must contain only non-empty strings")
-
     def _evaluate_response(self, response: str, expected: Dict) -> float:
         """レスポンス評価（カスタマイズ可能）"""
         # 簡単な例: キーワード一致ベースのスコア
@@ -164,53 +157,14 @@ class ContextEngineeringBenchmark:
         matches = sum(1 for kw in keywords if normalize_text(kw) in normalized)
         return matches / len(keywords)
 
-    def _build_vector_db(self, knowledge_base: List[str]) -> Dict[str, Any]:
-        """文字n-gramのTF-IDFベクトルを構築する（日本語でも分かち書き不要）"""
-        doc_counts = [self._count_ngrams(doc) for doc in knowledge_base]
-        doc_freq = Counter(gram for counts in doc_counts for gram in counts)
-        vocabulary = {gram: i for i, gram in enumerate(doc_freq)}
-        frequencies = np.array(list(doc_freq.values()), dtype=float)
-        idf = np.log((1 + len(knowledge_base)) / (1 + frequencies)) + 1
-        vectors = [self._vectorize(c, vocabulary, idf) for c in doc_counts]
-        return {
-            'documents': list(knowledge_base),
-            'vocabulary': vocabulary,
-            'idf': idf,
-            'vectors': np.array(vectors).reshape(len(knowledge_base), len(vocabulary))
-        }
-
-    def _search_relevant_docs(self, vector_db: Dict[str, Any], query: str,
-                              top_k: int = 3) -> List[str]:
-        """コサイン類似度の高い順に最大top_k件を返す（類似度0の文書は除く）"""
-        query_vector = self._vectorize(
-            self._count_ngrams(query), vector_db['vocabulary'], vector_db['idf']
-        )
-        similarities = vector_db['vectors'] @ query_vector
-        ranking = np.argsort(-similarities, kind='stable')[:top_k]
-        return [vector_db['documents'][i] for i in ranking if similarities[i] > 0]
-
     def _build_context(self, relevant_docs: List[str]) -> str:
         """検索結果を1つのコンテキスト文字列にまとめる"""
         return "\n\n".join(
             f"[文書{i}]\n{doc}" for i, doc in enumerate(relevant_docs, start=1)
         )
 
-    @staticmethod
-    def _count_ngrams(text: str) -> Counter:
-        normalized = " ".join(normalize_text(text).split())
-        return Counter(
-            normalized[i:i + NGRAM_SIZE]
-            for i in range(len(normalized) - NGRAM_SIZE + 1)
-        )
-
-    @staticmethod
-    def _vectorize(counts: Counter, vocabulary: Dict[str, int],
-                   idf: np.ndarray) -> np.ndarray:
-        """長さ1に正規化したTF-IDFベクトル（語彙外のn-gramは無視）"""
-        tf = np.zeros(len(vocabulary))
-        for gram, count in counts.items():
-            if gram in vocabulary:
-                tf[vocabulary[gram]] = count
-        weighted = tf * idf
-        norm = np.linalg.norm(weighted)
-        return weighted / norm if norm > 0 else weighted
+    def _get_rag_system(self) -> Any:
+        if self._rag_system is None:
+            from rag_system import RAGSystem
+            self._rag_system = RAGSystem()
+        return self._rag_system
