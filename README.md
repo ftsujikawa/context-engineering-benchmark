@@ -40,6 +40,14 @@ LLMの回答品質がコンテキストの与え方によってどう変わる�
 pip install anthropic numpy
 ```
 
+`benchmark.py` でRAG測定を行う場合は、以下も必要です(Python 3.10以降)。
+
+```bash
+pip install sentence-transformers chromadb
+```
+
+RAG測定の初回実行時に、埋め込みモデル `intfloat/multilingual-e5-small`(約470MB)が自動でダウンロードされます。
+
 ## 使い方
 
 ```bash
@@ -50,11 +58,45 @@ export ANTHROPIC_API_KEY=your_key_here
 python code/run_experiment.py
 ```
 
+### ゼロコンテキストとRAGの比較(benchmark.py)
+
+リポジトリのルートで実行します。質問1件につき、測定ごとにAPIを1回呼び出します。
+
+```python
+import os
+
+from benchmark import ContextEngineeringBenchmark
+
+knowledge_base = [
+    "StormDBは社内向けの時系列データベースです。既定のポートは7419です。",
+    "HeatSyncはキャッシュ同期ツールです。同期間隔は既定で17秒です。",
+]
+test_cases = [
+    {
+        "id": "q01",
+        "prompt": "StormDBの既定のポート番号を教えてください。",
+        "expected": {"keywords": ["7419"]},
+    },
+]
+
+benchmark = ContextEngineeringBenchmark(os.environ["ANTHROPIC_API_KEY"])
+model = "claude-haiku-5-5"
+zero = benchmark.run_zero_context_test(model, test_cases)
+rag = benchmark.run_rag_test(model, test_cases, knowledge_base)
+
+for result in zero + rag:
+    print(result["context_type"], result["prompt_id"], result["score"], result["error"])
+```
+
+`score` は、回答に含まれるキーワードの割合(0〜1)です。APIエラーや途中で切れた回答は `None` になり、理由が `error` に入ります。上の5段階の実験で使った評価軸とは別の、簡易的な採点です。
+
 ## ディレクトリ構成
 
 ```
 ├── code/          # 本書の全コードブロック(96ファイル)
 ├── results/       # 実験結果データ
+├── benchmark.py   # ゼロコンテキストとRAGの比較
+├── rag_system.py  # benchmark.pyが使う文書検索
 ├── LICENSE        # MIT License
 └── README.md
 ```
