@@ -54,6 +54,33 @@ RAG測定の初回実行時に、埋め込みモデル `intfloat/multilingual-e5
 pip install pandas python-dotenv matplotlib seaborn
 ```
 
+### APIキーの設定と接続確認(access_test.py)
+
+APIキーを環境変数 `ANTHROPIC_API_KEY` に設定するか、リポジトリのルートに `.env` ファイルを作って次のように書きます。両方ある場合は、環境変数が優先されます。
+
+```
+ANTHROPIC_API_KEY=your_key_here
+```
+
+`.env` は、自分だけが読めるように `chmod 600 .env` で権限を制限し、Gitにはコミットしないでください。
+
+設定したら、接続を確認します(`anthropic` と `python-dotenv` が必要です)。
+
+```bash
+# APIを1回呼び出します
+python access_test.py
+```
+
+「接続成功」と表示されれば準備完了です。「接続失敗」の場合は、続けて表示される原因を確認してください。
+
+| 表示 | 主な原因 |
+|------|----------|
+| `ANTHROPIC_API_KEY が設定されていません` | 環境変数も `.env` も設定されていない |
+| `AuthenticationError` | APIキーが間違っている、または無効になっている |
+| `APIConnectionError` | ネットワークに接続できない |
+
+`.env` を読み込むのは `access_test.py` と `main_experiment.py` です。ほかのコード例では、環境変数を設定するか、`parallel_experiment.py` の例のように `load_dotenv()` を呼び出してください。
+
 ## 使い方
 
 ```bash
@@ -190,6 +217,7 @@ rag_results = asyncio.run(
 ```
 ├── code/          # 本書の全コードブロック(96ファイル)
 ├── results/       # 実験結果データ
+├── access_test.py         # APIキーと接続の確認
 ├── benchmark.py           # ゼロコンテキストとRAGの比較
 ├── rag_system.py          # benchmark.pyが使う文書検索
 ├── main_experiment.py     # 実験の一括実行
