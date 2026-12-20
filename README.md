@@ -48,6 +48,12 @@ pip install sentence-transformers chromadb
 
 RAG測定の初回実行時に、埋め込みモデル `intfloat/multilingual-e5-small`(約470MB)が自動でダウンロードされます。
 
+実験の一括実行(`main_experiment.py`)と分析(`analysis.py`)には、さらに以下が必要です。
+
+```bash
+pip install pandas python-dotenv matplotlib seaborn
+```
+
 ## 使い方
 
 ```bash
@@ -95,14 +101,72 @@ RAG測定では、次の点に注意してください。
 - **文書の長さ**: `knowledge_base` の文書は、1件あたり512トークンまでです。超える文書があると、APIを呼び出す前に `ValueError` で停止し、該当する文書の番号(0始まり)とトークン数を表示します。長い文書は分割して渡してください。
 - **検索の確認**: RAGの結果には、質問と最も近い文書との類似度が `top_similarity` として入ります。無関係な質問にも必ず文書が返るため、値が低い結果は、検索に失敗していないか確認してください。架空の文書10件での試行では、正しい文書が見つかった質問で0.84〜0.96、無関係な質問で0.79以下でした。差が小さいため、基準値は実際の文書で決めてください。
 
+### 実験の一括実行と分析(main_experiment.py, analysis.py)
+
+`test_dataset.py` の架空の10文書・10問を使い、2つのモデルでゼロコンテキストとRAGを比較します。APIキーは環境変数のほか、リポジトリのルートに置いた `.env` ファイルの `ANTHROPIC_API_KEY=...` からも読み込みます。
+
+```bash
+# 実験を実行(既定の設定ではAPIを40回呼び出します)
+python main_experiment.py
+
+# 点数とコストを集計し、グラフを保存
+python analysis.py
+```
+
+結果はモデルごとに `results_<モデル名>.csv`、グラフは `experiment_results.png` に保存されます。**再実行すると上書きされる**ため、残したい結果は別名で保存してください。`analysis.py` は `results_*.csv` をすべて読み込むので、別名は `results_` 以外で始めるか、別のフォルダに移してください。
+
+条件を変えるには、変えたい項目だけを書いたJSONファイルを作り、`--config` で指定します。
+
+```json
+{
+  "models": ["claude-haiku-5-5"],
+  "context_strategies": ["zero", "rag"],
+  "top_k": 1
+}
+```
+
+```bash
+python main_experiment.py --config my_experiment_config.json
+```
+
+| 項目 | 内容 | 既定値 |
+|------|------|--------|
+| `models` | 測定するモデル | `claude-haiku-5-5`, `claude-sonnet-5-5` |
+| `context_strategies` | `zero`(コンテキストなし)と `rag` | 両方 |
+| `top_k` | RAGで1問あたりに渡す文書の最大数 | 3 |
+
+ほかのモデルのコストを計算するには、`analysis.py` の `PRICING` に料金を追加してください。
+
+#### 実行結果の例(2026年12月21日、各問1回)
+
+| モデル | 条件 | 平均スコア | 10問の料金(米ドル) |
+|--------|------|-----------|--------------------|
+| Haiku 5.5 | ゼロコンテキスト | 0.00 | 0.0048 |
+| Haiku 5.5 | RAG | 1.00 | 0.0009 |
+| Sonnet 5.5 | ゼロコンテキスト | 0.05 | 0.0884 |
+| Sonnet 5.5 | RAG | 1.00 | 0.0182 |
+
+この結果は、次の点に注意して読んでください。
+
+- 文書を読まないと答えられない質問なので、点数の差は当然の結果です。実際の業務での効果を示すものではありません。
+- RAGは両モデルとも満点のため、このデータではモデルの優劣を判断できません。
+- RAGの料金が低いのは、文書がない場合より回答が短くなり、出力トークンが減ったためです。長い文書を渡すと、料金は増えます。
+
 ## ディレクトリ構成
 
 ```
 ├── code/          # 本書の全コードブロック(96ファイル)
 ├── results/       # 実験結果データ
-├── benchmark.py   # ゼロコンテキストとRAGの比較
-├── rag_system.py  # benchmark.pyが使う文書検索
-├── LICENSE        # MIT License
+├── benchmark.py          # ゼロコンテキストとRAGの比較
+├── rag_system.py         # benchmark.pyが使う文書検索
+├── main_experiment.py    # 実験の一括実行
+├── custom_config.py      # 実験の設定
+├── test_dataset.py       # 実験に使う質問と文書(架空)
+├── analysis.py           # 点数とコストの集計、グラフ
+├── rag_impl.py           # 評価関数(事実精度、回答完全性、類似度)
+├── domain_evaluator.py   # 分野別の簡易評価(一般、法務、技術)
+├── data_preprocessor.py  # 手持ちの文書やQ&Aの読み込み
+├── LICENSE               # MIT License
 └── README.md
 ```
 
