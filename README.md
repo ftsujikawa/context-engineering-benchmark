@@ -51,7 +51,7 @@ RAG測定の初回実行時に、埋め込みモデル `intfloat/multilingual-e5
 実験の一括実行(`main_experiment.py`)と分析(`analysis.py`)には、さらに以下が必要です。
 
 ```bash
-pip install pandas python-dotenv matplotlib seaborn
+pip install pandas python-dotenv matplotlib seaborn psutil
 ```
 
 ### APIキーの設定と接続確認(access_test.py)
@@ -212,6 +212,53 @@ rag_results = asyncio.run(
 
 `max_concurrent` は同時に送るリクエスト数の上限です(1以上の整数、既定値は5)。大きくすると速くなりますが、APIのレート制限(429エラー)にかかりやすくなります。429エラーはSDKが自動で2回まで再試行します。それでも `error` に429が残る場合は、値を下げてください。
 
+### 実験のログ(monitoring.py)
+
+`main_experiment.py` を実行すると、API呼び出しの記録が `experiment.log` に残ります。実行するたびに追記されるので、不要になったら削除してください。
+
+```
+2026-12-21 10:00:00,000 - INFO - Starting experiment: models=['claude-haiku-5-5'], strategies=['zero', 'rag'], top_k=3
+2026-12-21 10:00:00,001 - INFO - System info - CPU: 6, Memory: 66.2GB
+2026-12-21 10:00:05,000 - INFO - API call - Model: claude-haiku-5-5, Success: True, Time: 4.99s
+2026-12-21 10:00:06,000 - WARNING - API call - Model: claude-haiku-5-5, Success: False, Time: 1.00s, Error: prompt_id=q02: Connection error.
+...
+2026-12-21 10:01:00,000 - INFO - Experiment completed in 60.0s
+2026-12-21 10:01:00,000 - INFO - Total API calls: 20, Errors: 1
+```
+
+(値は説明用の例です)
+
+- **`Success: False`**: APIエラーのほか、回答が途中で切れた場合や拒否された場合も含みます。結果の `score` が空になる質問と同じです。
+- **`Time`**: 1問にかかった時間です。SDKの自動再試行の時間も含みます。
+- **`Progress`**: 呼び出し100回ごとに、経過時間とエラー率を記録します。
+- **`Experiment aborted`**: エラーやCtrl+Cで中断したことを示します。
+
+失敗だけを見るには、次のように絞り込みます。
+
+```bash
+grep -E "WARNING|ERROR" experiment.log
+```
+
+`benchmark.py` や `parallel_experiment.py` を直接使う場合は、`monitor` を渡したときだけ記録します。開始と終了は自分で呼び出してください。
+
+```python
+import os
+
+from benchmark import ContextEngineeringBenchmark
+from monitoring import ExperimentMonitor
+from test_dataset import test_cases
+
+monitor = ExperimentMonitor("my_experiment.log")
+benchmark = ContextEngineeringBenchmark(os.environ["ANTHROPIC_API_KEY"], monitor=monitor)
+
+# APIを10回呼び出します
+monitor.start_experiment("ゼロコンテキストの測定")
+results = benchmark.run_zero_context_test("claude-haiku-5-5", test_cases)
+monitor.finish_experiment()
+```
+
+並列実行では、`ParallelBenchmark(api_key=..., monitor=monitor)` のように渡します。
+
 ## ディレクトリ構成
 
 ```
@@ -222,6 +269,7 @@ rag_results = asyncio.run(
 ├── rag_system.py          # benchmark.pyが使う文書検索
 ├── main_experiment.py     # 実験の一括実行
 ├── parallel_experiment.py # API呼び出しの並列実行
+├── monitoring.py          # 実験のログの記録
 ├── custom_config.py       # 実験の設定
 ├── test_dataset.py        # 実験に使う質問と文書(架空)
 ├── analysis.py            # 点数とコストの集計、グラフ

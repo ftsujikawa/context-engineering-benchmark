@@ -2,9 +2,12 @@
 import asyncio
 from concurrent.futures import ThreadPoolExecutor
 from functools import partial
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional, TYPE_CHECKING
 
 from benchmark import ContextEngineeringBenchmark
+
+if TYPE_CHECKING:
+    from monitoring import ExperimentMonitor
 
 
 class ParallelBenchmark:
@@ -17,12 +20,13 @@ class ParallelBenchmark:
         ))
     """
 
-    def __init__(self, api_key: str, max_concurrent: int = 5):
+    def __init__(self, api_key: str, max_concurrent: int = 5,
+                 monitor: Optional["ExperimentMonitor"] = None):
         if type(max_concurrent) is not int or max_concurrent < 1:
             raise ValueError("max_concurrent must be an integer of 1 or more")
         self.max_concurrent = max_concurrent
         # 完了した結果は benchmark.results にも、終わった順に1件ずつ残る
-        self.benchmark = ContextEngineeringBenchmark(api_key=api_key)
+        self.benchmark = ContextEngineeringBenchmark(api_key=api_key, monitor=monitor)
 
     async def run_parallel_experiment(
         self, model: str, test_cases: List[Dict], strategy: str = "zero",

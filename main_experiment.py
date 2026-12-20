@@ -8,7 +8,10 @@ from dotenv import load_dotenv
 
 from benchmark import ContextEngineeringBenchmark
 from custom_config import ExperimentConfig
+from monitoring import ExperimentMonitor
 from test_dataset import knowledge_base, test_cases
+
+LOG_FILE = "experiment.log"
 
 
 def run_strategy(benchmark: ContextEngineeringBenchmark, strategy: str,
@@ -27,7 +30,22 @@ def run_full_experiment(config: Optional[ExperimentConfig] = None) -> List[Dict]
     api_key = os.environ.get("ANTHROPIC_API_KEY")
     if not api_key:
         raise RuntimeError("ANTHROPIC_API_KEY is not set")
-    benchmark = ContextEngineeringBenchmark(api_key=api_key)
+    monitor = ExperimentMonitor(LOG_FILE)
+    monitor.start_experiment(
+        f"models={config.get_models()}, strategies={config.get_context_strategies()}, "
+        f"top_k={config.get_top_k()}"
+    )
+    try:
+        results = run_models(ContextEngineeringBenchmark(api_key, monitor), config)
+    except BaseException as e:  # Ctrl+Cによる中断も、完了と区別できるように記録する
+        monitor.logger.error(f"Experiment aborted: {type(e).__name__}")
+        raise
+    monitor.finish_experiment()
+    return results
+
+
+def run_models(benchmark: ContextEngineeringBenchmark,
+               config: ExperimentConfig) -> List[Dict]:
     all_results = []
     for model in config.get_models():
         print(f"Testing {model}...")
@@ -47,4 +65,4 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="ゼロコンテキストとRAGの比較実験")
     parser.add_argument("--config", help="設定ファイル（JSON）。省略時は既定の設定")
     results = run_full_experiment(ExperimentConfig(parser.parse_args().config))
-    print(f"実験完了！（{len(results)}件）")
+    print(f"実験完了！（{len(results)}件、ログ: {LOG_FILE}）")

@@ -1,10 +1,14 @@
 import copy
 import re
+import time
 import unicodedata
 import uuid
-from typing import List, Dict, Any, Tuple
+from typing import List, Dict, Any, Optional, Tuple, TYPE_CHECKING
 
 import anthropic
+
+if TYPE_CHECKING:  # 監視を使わない人にpsutilを要求しないよう、実行時には読み込まない
+    from monitoring import ExperimentMonitor
 
 MAX_TOKENS = 4096
 # これ以外（max_tokens, refusal など）は回答が完結していないので採点しない
@@ -48,8 +52,10 @@ def contains_term(text: str, term: str) -> bool:
 
 
 class ContextEngineeringBenchmark:
-    def __init__(self, api_key: str):
+    def __init__(self, api_key: str, monitor: Optional["ExperimentMonitor"] = None):
         self.client = anthropic.Anthropic(api_key=api_key)
+        # 開始と終了（start_experiment / finish_experiment）は呼び出し側が行う
+        self.monitor = monitor
         # 1件ごとに追記するので、実行が中断してもここに途中結果が残る
         self.results = []
         # 埋め込みモデルの読み込みは重いので、RAG測定で初めて必要になるまで遅らせる
@@ -116,6 +122,18 @@ class ContextEngineeringBenchmark:
         return result
 
     def _run_case(self, model: str, case: Dict, context: str) -> Dict[str, Any]:
+        """1件を実行して採点し、監視があれば応答時間（SDKの再試行を含む）と成否を記録する"""
+        started = time.perf_counter()
+        outcome = self._call_and_score(model, case, context)
+        if self.monitor is not None:
+            error = outcome['error']
+            self.monitor.log_api_call(
+                model, error is None, time.perf_counter() - started,
+                error=f"prompt_id={case['id']}: {error}" if error is not None else None
+            )
+        return outcome
+
+    def _call_and_score(self, model: str, case: Dict, context: str) -> Dict[str, Any]:
         """1件を実行して採点する。
 
         呼び出しに失敗した場合は score を None にし、0点の回答と区別する。
@@ -169,7 +187,9 @@ class ContextEngineeringBenchmark:
         return text, message.usage
 
     def _validate_test_cases(self, test_cases: List[Dict]) -> List[Dict]:
-        """API料金が発生する前に、採点できないケースを検出する"""
+        """API料金が発生する前に、採点できないケースや監視の開始忘れを検出する"""
+        if self.monitor is not None and self.monitor.start_time is None:
+            raise RuntimeError("monitor.start_experiment() must be called first")
         cases = list(test_cases)  # ジェネレータも受け付ける
         for index, case in enumerate(cases):
             if not isinstance(case, dict):
