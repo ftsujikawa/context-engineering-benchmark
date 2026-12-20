@@ -152,21 +152,55 @@ python main_experiment.py --config my_experiment_config.json
 - RAGは両モデルとも満点のため、このデータではモデルの優劣を判断できません。
 - RAGの料金が低いのは、文書がない場合より回答が短くなり、出力トークンが減ったためです。長い文書を渡すと、料金は増えます。
 
+### API呼び出しの並列実行(parallel_experiment.py)
+
+`ParallelBenchmark` を使うと、複数の質問を同時にAPIへ送り、測定時間を短縮できます。料金の計算方法は変わりません。
+
+```python
+import asyncio
+import os
+
+from dotenv import load_dotenv
+
+from parallel_experiment import ParallelBenchmark
+from test_dataset import knowledge_base, test_cases
+
+load_dotenv()
+runner = ParallelBenchmark(api_key=os.environ["ANTHROPIC_API_KEY"], max_concurrent=5)
+
+# ゼロコンテキスト(APIを10回呼び出します)
+zero_results = asyncio.run(
+    runner.run_parallel_experiment("claude-haiku-5-5", test_cases, "zero")
+)
+
+# RAG(APIを10回呼び出します)
+rag_results = asyncio.run(
+    runner.run_parallel_experiment("claude-haiku-5-5", test_cases, "rag", knowledge_base, top_k=3)
+)
+```
+
+- 結果は質問と同じ順で返り、形式は `benchmark.py` と同じです。CSVには保存されません。
+- APIエラーなどで採点できなかった質問も除かれず、`score` が `None`、`error` に理由が入ります。平均点を計算するときは除いてください。
+- Jupyter Notebookでは、`asyncio.run(...)` の代わりに `await runner.run_parallel_experiment(...)` と書きます。
+
+`max_concurrent` は同時に送るリクエスト数の上限です(1以上の整数、既定値は5)。大きくすると速くなりますが、APIのレート制限(429エラー)にかかりやすくなります。429エラーはSDKが自動で2回まで再試行します。それでも `error` に429が残る場合は、値を下げてください。
+
 ## ディレクトリ構成
 
 ```
 ├── code/          # 本書の全コードブロック(96ファイル)
 ├── results/       # 実験結果データ
-├── benchmark.py          # ゼロコンテキストとRAGの比較
-├── rag_system.py         # benchmark.pyが使う文書検索
-├── main_experiment.py    # 実験の一括実行
-├── custom_config.py      # 実験の設定
-├── test_dataset.py       # 実験に使う質問と文書(架空)
-├── analysis.py           # 点数とコストの集計、グラフ
-├── rag_impl.py           # 評価関数(事実精度、回答完全性、類似度)
-├── domain_evaluator.py   # 分野別の簡易評価(一般、法務、技術)
-├── data_preprocessor.py  # 手持ちの文書やQ&Aの読み込み
-├── LICENSE               # MIT License
+├── benchmark.py           # ゼロコンテキストとRAGの比較
+├── rag_system.py          # benchmark.pyが使う文書検索
+├── main_experiment.py     # 実験の一括実行
+├── parallel_experiment.py # API呼び出しの並列実行
+├── custom_config.py       # 実験の設定
+├── test_dataset.py        # 実験に使う質問と文書(架空)
+├── analysis.py            # 点数とコストの集計、グラフ
+├── rag_impl.py            # 評価関数(事実精度、回答完全性、類似度)
+├── domain_evaluator.py    # 分野別の簡易評価(一般、法務、技術)
+├── data_preprocessor.py   # 手持ちの文書やQ&Aの読み込み
+├── LICENSE                # MIT License
 └── README.md
 ```
 
