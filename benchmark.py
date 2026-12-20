@@ -60,48 +60,60 @@ class ContextEngineeringBenchmark:
     def run_zero_context_test(self, model: str, test_cases: List[Dict]) -> List[Dict]:
         """ゼロコンテキストでのベースライン測定"""
         test_cases = self._validate_test_cases(test_cases)
-        results = []
-        for case in test_cases:
-            outcome = self._run_case(model, case, context="")
-            result = {
-                'model': model,
-                'context_type': 'zero',
-                'prompt_id': case['id'],
-                **outcome,
-                'expected': case['expected']
-            }
-            results.append(result)
-            self.results.append(copy.deepcopy(result))
-        return results
+        return [self._run_zero_case(model, case) for case in test_cases]
 
     def run_rag_test(self, model: str, test_cases: List[Dict],
                      knowledge_base: List[str], top_k: int = 3) -> List[Dict]:
         """RAG適用での測定（top_k: 1問あたりに渡す文書の最大数）"""
         test_cases = self._validate_test_cases(test_cases)
-        # ベクトルデータベース構築
+        retrieved = self._retrieve_documents(test_cases, knowledge_base, top_k)
+        return [
+            self._run_rag_case(model, case, scored_docs)
+            for case, scored_docs in zip(test_cases, retrieved)
+        ]
+
+    def _retrieve_documents(self, test_cases: List[Dict], knowledge_base: List[str],
+                            top_k: int) -> List[List[Tuple[str, float]]]:
+        """文書データベースを作り、各ケースの関連文書を検索する
+
+        データベースを作り直すので、複数のスレッドから同時に呼び出さないこと。
+        """
         rag_system = self._get_rag_system(knowledge_base)
         rag_system.build_knowledge_base(knowledge_base, self._collection_name)
-        results = []
-        for case in test_cases:
-            # 関連文書の検索
-            scored_docs = rag_system.search_with_scores(case['prompt'], top_k=top_k)
-            relevant_docs = [doc for doc, _ in scored_docs]
-            # コンテキスト構築
-            context = self._build_context(relevant_docs)
-            outcome = self._run_case(model, case, context=context)
-            result = {
-                'model': model,
-                'context_type': 'rag',
-                'prompt_id': case['id'],
-                **outcome,
-                'context_length': len(context.split()),
-                'relevant_docs': len(relevant_docs),
-                # 無関係な質問にも必ず文書が返るため、検索の失敗はこの値の低さで探す
-                'top_similarity': scored_docs[0][1]
-            }
-            results.append(result)
-            self.results.append(copy.deepcopy(result))
-        return results
+        return [
+            rag_system.search_with_scores(case['prompt'], top_k=top_k)
+            for case in test_cases
+        ]
+
+    def _run_zero_case(self, model: str, case: Dict) -> Dict[str, Any]:
+        """コンテキストなしで1件を測定する（並列に呼び出せる）"""
+        return self._record({
+            'model': model,
+            'context_type': 'zero',
+            'prompt_id': case['id'],
+            **self._run_case(model, case, context=""),
+            'expected': case['expected']
+        })
+
+    def _run_rag_case(self, model: str, case: Dict,
+                      scored_docs: List[Tuple[str, float]]) -> Dict[str, Any]:
+        """検索済みの文書を渡して1件を測定する（並列に呼び出せる）"""
+        relevant_docs = [doc for doc, _ in scored_docs]
+        context = self._build_context(relevant_docs)
+        return self._record({
+            'model': model,
+            'context_type': 'rag',
+            'prompt_id': case['id'],
+            **self._run_case(model, case, context=context),
+            'context_length': len(context.split()),
+            'relevant_docs': len(relevant_docs),
+            # 無関係な質問にも必ず文書が返るため、検索の失敗はこの値の低さで探す
+            'top_similarity': scored_docs[0][1]
+        })
+
+    def _record(self, result: Dict[str, Any]) -> Dict[str, Any]:
+        self.results.append(copy.deepcopy(result))
+        return result
 
     def _run_case(self, model: str, case: Dict, context: str) -> Dict[str, Any]:
         """1件を実行して採点する。
