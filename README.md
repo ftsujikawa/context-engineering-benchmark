@@ -305,7 +305,6 @@ print(answer.cases)     # 根拠にした事例
 
 - **類似度の下限**: 既定値の0.81は、付属のデータに合わせた値です。文書を変えたら、関連する質問と無関係な質問の類似度を調べて決め直してください。下限だけでは無関係な文書を除ききれないため、回答時にも「情報になければ分からないと伝える」よう指示しています。
 - **回答の確認**: 指示していても、記事にない連絡先や窓口が回答に加わることがあります。実際の業務で使う前に、回答の内容を確認してください。
-- **エラー**: APIエラーは `anthropic.APIError`、空の回答や途中で切れた回答は `benchmark.UnusableResponseError` として発生します。
 
 ### 問い合わせ記録のグラフをたどるRAG(graph_rag.py)
 
@@ -356,7 +355,67 @@ print(answer.ticket_ids)  # 回答のために渡した記録の番号(関連度
 - **類似度の下限**: 既定値の0.81は、付属の記録に合わせた値です。記録を変えたら、関連する質問と無関係な質問の類似度を調べて決め直してください。
 - **渡す記録**: `ticket_ids` には、質問と関係の薄い記録が混ざることがあります。実際に根拠にした番号は、回答の文中に書くよう指示しています。
 - **回答の確認**: 記録にない手順が回答に加わることがあります。実際の業務で使う前に、回答の内容を確認してください。
-- **エラー**: `support_rag.py` と同じく、APIエラーは `anthropic.APIError`、空の回答や途中で切れた回答は `benchmark.UnusableResponseError` として発生します。
+
+### データからレポートを作るRAG(report_rag.py)
+
+書籍の第6章にあるGrabの例(`code/ch06-rag_block11.py`)の流れを、動く形にしたサンプルです。書籍のコードは説明用で、単体では動きません。`anthropic`、`sentence-transformers`、`chromadb`、`python-dotenv`、`pandas` が必要です。
+
+```bash
+# 付属の使用例を実行(APIを1回呼び出します)
+python report_rag.py
+```
+
+次の順に処理します。
+
+1. 依頼の月と地域でデータを絞り込む。該当するデータがなければ、APIを呼ぶ前に `ValueError` で停止する
+2. 件数、遅延率、取消率、前月からの変化を計算する
+3. 依頼の内容に合うレポートのひな形を1つ検索する
+4. 計算済みの値だけを渡して、文章にする
+5. レポート内の数字を計算済みの値と照合し、一致しないものを `unverified_numbers` に入れる
+
+付属のデータは、架空の配達実績です。自分のデータを使う場合は、次のように渡します。
+
+```python
+import os
+
+import anthropic
+import pandas as pd
+
+from report_rag import ReportRAG, ReportRequest
+
+data = pd.DataFrame(
+    [
+        ("2026-10", "名古屋", 5210, 168, 94),
+        ("2026-11", "名古屋", 5480, 197, 88),
+    ],
+    # 月, 地域, 完了件数, 遅延件数, 取消件数
+    columns=["month", "region", "completed", "late", "cancelled"],
+)
+templates = [
+    "遅延の状況報告: 配達の遅れを確認する。構成は、結論、遅延率と前月からの変化。",
+    "月次の実績報告: 全体の件数をまとめる。構成は、概要、件数の推移。",
+]
+
+client = anthropic.Anthropic(api_key=os.environ["ANTHROPIC_API_KEY"])
+rag = ReportRAG(client, data, templates)
+
+report = rag.generate_report(
+    ReportRequest(theme="配達の遅れは増えているか", month="2026-11", region="名古屋")
+)
+print(report.text)                # レポート
+print(report.facts)               # 計算済みの値
+print(report.unverified_numbers)  # 確認が必要な数字(空なら、すべて一致)
+```
+
+- **地域の指定**: `region` を省略すると、全地域の合計になります。前月と地域の顔ぶれが違う場合は、誤解を招くため比較しません。
+- **数字の検証の限界**: 照合するのは数値と単位の組み合わせだけです。「増加」と「減少」の取り違え、別の項目の値を書いた誤り、漢数字は検出できません。`unverified_numbers` が空でも、公開する前に内容を確認してください。
+- **ひな形**: 過去の値が今回のレポートに混ざらないよう、数字を含むひな形は登録できません。
+
+### RAGの例で使うモデルの変更(llm_client.py)
+
+`support_rag.py`、`graph_rag.py`、`report_rag.py` は、`llm_client.py` の `generate_text` でモデルを呼び出します。3つの例で使うモデルは、このファイルの `MODEL` でまとめて変えられます(既定値は `claude-haiku-5-5`)。モデルによって料金が変わります。`benchmark.py` と `main_experiment.py` には影響しません。
+
+エラーの種類も3つの例で共通です。APIエラーは `anthropic.APIError`、空の回答や途中で切れた回答は `benchmark.UnusableResponseError` として発生します。
 
 ## ディレクトリ構成
 
@@ -370,6 +429,8 @@ print(answer.ticket_ids)  # 回答のために渡した記録の番号(関連度
 ├── parallel_experiment.py # API呼び出しの並列実行
 ├── support_rag.py         # 会話の流れを踏まえて答えるRAGの例
 ├── graph_rag.py           # 問い合わせ記録のグラフをたどるRAGの例
+├── report_rag.py          # データからレポートを作るRAGの例
+├── llm_client.py          # 上の3つの例に共通のモデル呼び出し
 ├── monitoring.py          # 実験のログの記録
 ├── custom_config.py       # 実験の設定
 ├── test_dataset.py        # 実験に使う質問と文書(架空)
