@@ -259,6 +259,54 @@ monitor.finish_experiment()
 
 並列実行では、`ParallelBenchmark(api_key=..., monitor=monitor)` のように渡します。
 
+### 会話の流れを踏まえて答えるサポートRAG(support_rag.py)
+
+書籍の第6章にあるDoorDashの例(`code/ch06-rag_block9.py`)の流れを、動く形にしたサンプルです。書籍のコードは説明用で、単体では動きません。`anthropic`、`sentence-transformers`、`chromadb`、`python-dotenv` が必要です。
+
+```bash
+# 付属の使用例を実行(APIを2回呼び出します)
+python support_rag.py
+```
+
+次の順に処理します。
+
+1. それまでの会話を要約する(会話がなければ省略)
+2. 質問と要約を使って、サポート記事と過去の解決事例を別々に検索する
+3. 類似度が下限より低い文書を除く。1件も残らなければ、回答用のAPIは呼ばず、窓口への問い合わせを案内する
+4. 残った文書と要約をもとに回答する
+
+要約を使うので、「それはどうすればいいですか?」のような、前の会話を指す質問にも答えられます。付属の記事と事例は、架空の配達サービスのものです。自分の文書を使う場合は、次のように渡します。
+
+```python
+import os
+
+import anthropic
+
+from support_rag import SupportRAG
+
+articles = [
+    "返品の受付: 商品の到着から13日以内に、マイページの「返品」から申請します。",
+    "送料: 全国一律460円です。6800円以上の注文は無料です。",
+]
+cases = ["事例: 返品ボタンが表示されなかった。注文した時のアカウントでログインし直すと表示された。"]
+
+client = anthropic.Anthropic(api_key=os.environ["ANTHROPIC_API_KEY"])
+rag = SupportRAG(client, articles, cases, min_similarity=0.81)
+
+history = [
+    {"role": "user", "content": "買った服のサイズが合いませんでした。"},
+    {"role": "assistant", "content": "返品をご希望ですか?"},
+]
+answer = rag.answer(history, "はい。いつまでにすればいいですか?")
+print(answer.text)      # 回答
+print(answer.articles)  # 根拠にした記事
+print(answer.cases)     # 根拠にした事例
+```
+
+- **類似度の下限**: 既定値の0.81は、付属のデータに合わせた値です。文書を変えたら、関連する質問と無関係な質問の類似度を調べて決め直してください。下限だけでは無関係な文書を除ききれないため、回答時にも「情報になければ分からないと伝える」よう指示しています。
+- **回答の確認**: 指示していても、記事にない連絡先や窓口が回答に加わることがあります。実際の業務で使う前に、回答の内容を確認してください。
+- **エラー**: APIエラーは `anthropic.APIError`、空の回答や途中で切れた回答は `benchmark.UnusableResponseError` として発生します。
+
 ## ディレクトリ構成
 
 ```
@@ -269,6 +317,7 @@ monitor.finish_experiment()
 ├── rag_system.py          # benchmark.pyが使う文書検索
 ├── main_experiment.py     # 実験の一括実行
 ├── parallel_experiment.py # API呼び出しの並列実行
+├── support_rag.py         # 会話の流れを踏まえて答えるRAGの例
 ├── monitoring.py          # 実験のログの記録
 ├── custom_config.py       # 実験の設定
 ├── test_dataset.py        # 実験に使う質問と文書(架空)
