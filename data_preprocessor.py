@@ -3,7 +3,7 @@ import csv
 import json
 import re
 from pathlib import Path
-from typing import Any, Dict, List, Union
+from typing import Any
 
 # BOM付きのUTF-8も、BOMなしと同じように読める
 ENCODING = 'utf-8-sig'
@@ -15,7 +15,7 @@ class DataPreprocessor:
     def __init__(self):
         self.supported_formats = ['.txt', '.json', '.csv', '.md']
 
-    def load_documents(self, data_path: Union[str, Path]) -> List[str]:
+    def load_documents(self, data_path: str | Path) -> list[str]:
         """様々な形式の文書を読み込み
 
         フォルダを渡すと、対応する形式のファイルを下の階層まで読む。
@@ -34,7 +34,7 @@ class DataPreprocessor:
             raise ValueError(f"no documents found in {path}")
         return documents
 
-    def _find_files(self, root: Path) -> List[Path]:
+    def _find_files(self, root: Path) -> list[Path]:
         """対応する形式のファイルを、常に同じ順番で返す"""
         return sorted(
             path for path in root.rglob('*')
@@ -51,7 +51,7 @@ class DataPreprocessor:
                 f"unsupported format: {path} (supported: {self.supported_formats})"
             )
 
-    def _load_single_file(self, file_path: Path) -> List[str]:
+    def _load_single_file(self, file_path: Path) -> list[str]:
         """単一ファイルの読み込み"""
         loaders = {'.json': self._load_json, '.csv': self._load_csv}
         loader = loaders.get(file_path.suffix.lower(), self._load_text)
@@ -60,12 +60,12 @@ class DataPreprocessor:
         except (ValueError, csv.Error) as e:  # 文字コードやJSONの誤りもValueError
             raise ValueError(f"failed to load {file_path}: {e}") from e
 
-    def _load_text(self, file_path: Path) -> List[str]:
+    def _load_text(self, file_path: Path) -> list[str]:
         """テキストとMarkdownの処理（空行で区切った段落を1文書にする）"""
         paragraphs = PARAGRAPH_BREAK.split(file_path.read_text(encoding=ENCODING))
         return [paragraph.strip() for paragraph in paragraphs if paragraph.strip()]
 
-    def _load_csv(self, file_path: Path) -> List[str]:
+    def _load_csv(self, file_path: Path) -> list[str]:
         """CSV形式の処理（1行目を列名とし、以降の1行を1文書にする）"""
         with open(file_path, 'r', encoding=ENCODING, newline='') as f:
             rows = [row for row in csv.reader(f, strict=True) if row]
@@ -80,7 +80,7 @@ class DataPreprocessor:
         documents = [self._format_fields(dict(zip(header, record))) for record in records]
         return [doc for doc in documents if doc]
 
-    def _load_json(self, file_path: Path) -> List[str]:
+    def _load_json(self, file_path: Path) -> list[str]:
         """JSON形式の処理（配列は1要素、辞書は1項目を1文書にする）"""
         data = json.loads(file_path.read_text(encoding=ENCODING))
         if isinstance(data, list):
@@ -95,7 +95,7 @@ class DataPreprocessor:
             documents = [self._format_value(data)]
         return [doc for doc in documents if doc]
 
-    def _format_fields(self, fields: Dict[str, Any]) -> str:
+    def _format_fields(self, fields: dict[str, Any]) -> str:
         """「項目名: 値」を1行ずつ並べる（値が空の項目は省く）"""
         formatted = {key: self._format_value(value) for key, value in fields.items()}
         return "\n".join(f"{key}: {value}" for key, value in formatted.items() if value)
@@ -108,8 +108,8 @@ class DataPreprocessor:
             return value.strip()
         return json.dumps(value, ensure_ascii=False)
 
-    def create_test_cases(self, questions_file: Union[str, Path],
-                          expected_file: Union[str, Path]) -> List[Dict]:
+    def create_test_cases(self, questions_file: str | Path,
+                          expected_file: str | Path) -> list[dict]:
         """自社のQ&Aデータからテストケース作成
 
         questions_fileは1行に1問、expected_fileは同じ行に、その質問の
@@ -132,7 +132,7 @@ class DataPreprocessor:
         ]
 
     @staticmethod
-    def _read_lines(file_path: Union[str, Path]) -> List[str]:
+    def _read_lines(file_path: str | Path) -> list[str]:
         """行を読み込む（空行があると組み合わせがずれるため、末尾以外は認めない）"""
         text = Path(file_path).read_text(encoding=ENCODING).rstrip()
         if not text:
@@ -144,7 +144,7 @@ class DataPreprocessor:
         return lines
 
     @staticmethod
-    def _parse_keywords(answer: str, line_number: int) -> List[str]:
+    def _parse_keywords(answer: str, line_number: int) -> list[str]:
         keywords = [keyword.strip() for keyword in KEYWORD_SEPARATOR.split(answer)]
         if not all(keywords):
             raise ValueError(f"line {line_number} of answers has an empty keyword: {answer!r}")
