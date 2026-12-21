@@ -1,11 +1,14 @@
 # parallel_experiment.py
 import asyncio
+import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from functools import partial
 from typing import Any, TYPE_CHECKING
 
 from benchmark import ContextEngineeringBenchmark
+from custom_config import ExperimentConfig
+from test_dataset import knowledge_base, test_cases
 
 if TYPE_CHECKING:
     from monitoring import ExperimentMonitor
@@ -66,3 +69,53 @@ class ParallelBenchmark:
                 for case, scored_docs in zip(cases, retrieved)
             ]
         raise ValueError(f"unsupported context strategy {strategy!r}")
+
+
+def summarize(results: list[dict]) -> str:
+    """件数・エラー数・平均スコア（採点できた分だけ）を1行にまとめる"""
+    scores = [r["score"] for r in results if r["score"] is not None]
+    errors = sum(1 for r in results if r.get("error"))
+    mean = f"{sum(scores) / len(scores):.3f}" if scores else "n/a"
+    return f"{len(results)}件, エラー{errors}件, 平均スコア {mean}"
+
+
+async def run_all(runner: ParallelBenchmark, config: ExperimentConfig) -> list[dict]:
+    """設定のモデル×戦略を順に測定する（各条件の中の質問を並列に送る）"""
+    all_results = []
+    for model in config.get_models():
+        for strategy in config.get_context_strategies():
+            kb = knowledge_base if strategy == "rag" else None
+            started = time.perf_counter()
+            results = await runner.run_parallel_experiment(
+                model, test_cases, strategy, kb, config.get_top_k()
+            )
+            elapsed = time.perf_counter() - started
+            print(f"{model} / {strategy}: {summarize(results)}, {elapsed:.1f}秒")
+            all_results.extend(results)
+    return all_results
+
+
+if __name__ == "__main__":
+    import argparse
+    import os
+
+    from dotenv import load_dotenv
+
+    from main_experiment import check_packages
+
+    parser = argparse.ArgumentParser(
+        description="API呼び出しを並列にして実験する（結果はCSVに保存せず、要約だけを表示する）"
+    )
+    parser.add_argument("--config", help="設定ファイル（JSON）。省略時は既定の設定")
+    parser.add_argument("--max-concurrent", type=int, default=5,
+                        help="同時に送るAPI呼び出しの数（既定: 5）")
+    args = parser.parse_args()
+    experiment_config = ExperimentConfig(args.config)
+    check_packages(experiment_config.get_context_strategies())
+    load_dotenv()
+    api_key = os.environ.get("ANTHROPIC_API_KEY")
+    if not api_key:
+        raise SystemExit("ANTHROPIC_API_KEY is not set")
+    parallel_runner = ParallelBenchmark(api_key, max_concurrent=args.max_concurrent)
+    finished = asyncio.run(run_all(parallel_runner, experiment_config))
+    print(f"完了（{len(finished)}件）")
