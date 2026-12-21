@@ -3,7 +3,6 @@ import argparse
 import importlib.util
 import os
 import sys
-from typing import Optional
 
 import pandas as pd
 from dotenv import load_dotenv
@@ -45,7 +44,7 @@ def run_strategy(benchmark: ContextEngineeringBenchmark, strategy: str,
     raise ValueError(f"unsupported context strategy {strategy!r}")
 
 
-def run_full_experiment(config: Optional[ExperimentConfig] = None) -> list[dict]:
+def run_full_experiment(config: ExperimentConfig | None = None) -> list[dict]:
     config = config or ExperimentConfig()
     config.validate()
     check_packages(config.get_context_strategies())

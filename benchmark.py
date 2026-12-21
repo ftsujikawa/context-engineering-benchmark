@@ -3,7 +3,7 @@ import re
 import time
 import unicodedata
 import uuid
-from typing import Any, Optional, Tuple, TYPE_CHECKING
+from typing import Any, TYPE_CHECKING
 
 import anthropic
 
@@ -52,7 +52,7 @@ def contains_term(text: str, term: str) -> bool:
 
 
 class ContextEngineeringBenchmark:
-    def __init__(self, api_key: str, monitor: Optional["ExperimentMonitor"] = None):
+    def __init__(self, api_key: str, monitor: "ExperimentMonitor | None" = None):
         self.client = anthropic.Anthropic(api_key=api_key)
         # 開始と終了（start_experiment / finish_experiment）は呼び出し側が行う
         self.monitor = monitor
@@ -79,7 +79,7 @@ class ContextEngineeringBenchmark:
         ]
 
     def _retrieve_documents(self, test_cases: list[dict], knowledge_base: list[str],
-                            top_k: int) -> list[list[Tuple[str, float]]]:
+                            top_k: int) -> list[list[tuple[str, float]]]:
         """文書データベースを作り、各ケースの関連文書を検索する
 
         データベースを作り直すので、複数のスレッドから同時に呼び出さないこと。
@@ -102,7 +102,7 @@ class ContextEngineeringBenchmark:
         })
 
     def _run_rag_case(self, model: str, case: dict,
-                      scored_docs: list[Tuple[str, float]]) -> dict[str, Any]:
+                      scored_docs: list[tuple[str, float]]) -> dict[str, Any]:
         """検索済みの文書を渡して1件を測定する（並列に呼び出せる）"""
         relevant_docs = [doc for doc, _ in scored_docs]
         context = self._build_context(relevant_docs)
@@ -168,7 +168,7 @@ class ContextEngineeringBenchmark:
             'output_tokens': usage.output_tokens
         }
 
-    def _call_model(self, model: str, prompt: str, context: str) -> Tuple[str, Any]:
+    def _call_model(self, model: str, prompt: str, context: str) -> tuple[str, Any]:
         """モデルを呼び出し、(回答, usage)を返す（失敗時は例外を送出）"""
         full_prompt = (
             RAG_PROMPT_TEMPLATE.format(context=context, prompt=prompt)

@@ -7,7 +7,6 @@ import os
 import uuid
 from collections import defaultdict
 from dataclasses import dataclass
-from typing import Tuple
 
 import anthropic
 import networkx as nx
@@ -42,7 +41,7 @@ class Ticket:
     symptom: str
     cause: str
     solution: str
-    related: Tuple[str, ...] = ()  # 関連する問い合わせの番号
+    related: tuple[str, ...] = ()  # 関連する問い合わせの番号
 
 
 @dataclass(frozen=True)

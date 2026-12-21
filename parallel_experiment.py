@@ -2,7 +2,7 @@
 import asyncio
 from concurrent.futures import ThreadPoolExecutor
 from functools import partial
-from typing import Any, Callable, Optional, TYPE_CHECKING
+from typing import Any, Callable, TYPE_CHECKING
 
 from benchmark import ContextEngineeringBenchmark
 
@@ -21,7 +21,7 @@ class ParallelBenchmark:
     """
 
     def __init__(self, api_key: str, max_concurrent: int = 5,
-                 monitor: Optional["ExperimentMonitor"] = None):
+                 monitor: "ExperimentMonitor | None" = None):
         if type(max_concurrent) is not int or max_concurrent < 1:
             raise ValueError("max_concurrent must be an integer of 1 or more")
         self.max_concurrent = max_concurrent
@@ -30,7 +30,7 @@ class ParallelBenchmark:
 
     async def run_parallel_experiment(
         self, model: str, test_cases: list[dict], strategy: str = "zero",
-        knowledge_base: Optional[list[str]] = None, top_k: int = 3
+        knowledge_base: list[str] | None = None, top_k: int = 3
     ) -> list[dict]:
         """1つのモデルと条件（zero / rag）を測定し、質問と同じ順で全件を返す
 
@@ -50,7 +50,7 @@ class ParallelBenchmark:
 
     def _prepare_jobs(
         self, model: str, test_cases: list[dict], strategy: str,
-        knowledge_base: Optional[list[str]], top_k: int
+        knowledge_base: list[str] | None, top_k: int
     ) -> list[Callable[[], dict[str, Any]]]:
         """入力の検証と文書の検索を先に済ませ、API呼び出しだけを並列実行用に残す"""
         cases = self.benchmark._validate_test_cases(test_cases)

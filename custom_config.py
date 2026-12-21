@@ -11,7 +11,7 @@
 """
 import json
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 SUPPORTED_STRATEGIES = ("zero", "rag")
 
@@ -19,7 +19,7 @@ SUPPORTED_STRATEGIES = ("zero", "rag")
 class ExperimentConfig:
     """実験に反映される設定だけを扱う（未知の項目はエラーにする）"""
 
-    def __init__(self, config_file: Optional[str] = None):
+    def __init__(self, config_file: str | None = None):
         overrides = {} if config_file is None else self._load(config_file)
         # ファイルに書かれていない項目は既定値で補う
         self.config = {**self._default_config(), **overrides}
