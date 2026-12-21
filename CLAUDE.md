@@ -13,7 +13,7 @@ README の「5段階のコンテキスト戦略」とその結果は、書籍の
 
 ## 環境とコマンド
 
-`.venv/bin/python`（Python 3.14）を使います。リポジトリのルート自体もvenvになっていて（`bin/`、`lib/`、`pyvenv.cfg`）、`.gitignore` が `*` です。下の「Gitの運用」を参照してください。
+`.venv/bin/python`（Python 3.14）を使います。リポジトリのルート自体もvenvになっています（`bin/`、`lib/`、`pyvenv.cfg`）。どちらのvenvも `.gitignore` で除外しています。
 
 APIキーは、環境変数 `ANTHROPIC_API_KEY` か、リポジトリのルートの `.env` から読み込みます。コマンドはすべてリポジトリのルートで実行します。モジュールどうしは `from benchmark import ...` のように名前でimportしており、`python src/x.py` で実行すると `src/` が `sys.path` に入るため動きます。出力ファイルは、実行したフォルダに保存されます。
 
@@ -61,7 +61,8 @@ PYTHONPATH=src .venv/bin/python my_script.py     # src/ をimportするコード
 - リモート: `fork` はユーザーのフォークで、`main` はこれを追跡しています。`origin` は書籍の元のリポジトリです。
 - 変更は新しいブランチで行い、`fork` にpushして、`fork` の `main` へのPRで取り込みます。マージはマージコミットで行います。マージしたら `main` に切り替えてpullし、ブランチをローカルと `fork` の両方から削除します。
 - コミットメッセージは、Conventional Commitsの形式で日本語で書きます（`refactor: …`、`docs: …`）。コードの変更と、それに合わせたREADMEの変更は、別々のコミットにします。
-- `.gitignore` が `*` のため、`git add <パス>` は拒否されます。追跡済みのファイルの変更は `git add -u` でステージします。新しいファイルは `git add -f` が必要で、それまでは `git status` にも表示されません。
+- `.gitignore` は、`.env`、venv（`.venv/` とルートの `bin/`、`lib/` など）、キャッシュ、実験の出力（`results_*.csv`、`experiment_results.png`、`experiment.log`）、`.vscode/` を除外しています。
+- ルートでvenvを作り直す（`python -m venv .`）と、`.gitignore` が `*` だけの内容に上書きされます。作り直すときは `--without-scm-ignore-files` を付けてください。
 - README には `src/` のすべてのスクリプトの説明があります。コマンド、出力、動作を変えたときは、同じPRでREADMEも更新してください。
 
 ## やってはいけないこと
@@ -70,6 +71,6 @@ PYTHONPATH=src .venv/bin/python my_script.py     # src/ をimportするコード
 - 頼まれない限り、`origin`（書籍の元のリポジトリ）へのpush、PRの作成、Issueの投稿をしない。
 - `main` に直接コミットやpushをしない。必ずブランチを作り、`fork` へのPRで取り込みます。
 - 頼まれない限り、PRをマージしない。
-- `git add -A`、`git add .`、`git add -f <フォルダ>` をしない。ルートはvenvなので、`bin/`、`lib/`、`.venv/` や `.env` までコミットされます。追跡済みのファイルは `git add -u`、新しいファイルは `git add -f <ファイル名>` で1つずつ追加します。
+- `git add -f` で、`.gitignore` が除外しているファイル（`.env`、venv、実験の出力など）を追加しない。
 - `results_*.csv`、`experiment_results.png`、`experiment.log` を退避せずに、`main_experiment.py` や `analysis.py` を再実行しない。どれもgitで管理していないため、上書きすると元に戻せません。
 - `rag_system.EMBEDDING_REVISION` や `EMBEDDING_MODEL` を、理由なく変えない。検索結果が変わり、以前の結果と比べられなくなります。
