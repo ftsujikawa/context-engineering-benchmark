@@ -7,7 +7,6 @@ import copy
 import os
 import uuid
 from dataclasses import dataclass
-from typing import Dict, List
 
 import anthropic
 from dotenv import load_dotenv
@@ -60,13 +59,13 @@ class SupportAnswer:
     """回答と、その根拠（articles と cases が空なら、該当する情報がなかった）"""
     text: str
     summary: str
-    articles: List[str]
-    cases: List[str]
+    articles: list[str]
+    cases: list[str]
 
 
 class SupportRAG:
-    def __init__(self, client: anthropic.Anthropic, articles: List[str],
-                 cases: List[str], min_similarity: float = MIN_SIMILARITY):
+    def __init__(self, client: anthropic.Anthropic, articles: list[str],
+                 cases: list[str], min_similarity: float = MIN_SIMILARITY):
         # 埋め込みモデルの読み込みの前に、入力の誤りを検出する
         RAGSystem.validate_documents(articles)
         RAGSystem.validate_documents(cases)
@@ -79,7 +78,7 @@ class SupportRAG:
         self._articles.build_knowledge_base(articles, f"articles-{suffix}")
         self._cases.build_knowledge_base(cases, f"cases-{suffix}")
 
-    def answer(self, conversation_history: List[Dict[str, str]],
+    def answer(self, conversation_history: list[dict[str, str]],
                question: str) -> SupportAnswer:
         """質問に答える（APIの呼び出しは、会話があれば要約と回答の最大2回）
 
@@ -102,7 +101,7 @@ class SupportRAG:
         return SupportAnswer(text, summary, articles, cases)
 
     @staticmethod
-    def _validate_input(conversation_history: List[Dict[str, str]],
+    def _validate_input(conversation_history: list[dict[str, str]],
                         question: str) -> None:
         """API料金が発生する前に、入力の誤りを検出する"""
         if not isinstance(question, str) or not question.strip():
@@ -116,7 +115,7 @@ class SupportRAG:
                     "('user' or 'assistant') and string content"
                 )
 
-    def _summarize(self, conversation_history: List[Dict[str, str]]) -> str:
+    def _summarize(self, conversation_history: list[dict[str, str]]) -> str:
         if not conversation_history:
             return ""
         speakers = {"user": "配達員", "assistant": "サポート"}
@@ -129,8 +128,8 @@ class SupportRAG:
         )
 
     @staticmethod
-    def _build_prompt(question: str, summary: str, articles: List[str],
-                      cases: List[str]) -> str:
+    def _build_prompt(question: str, summary: str, articles: list[str],
+                      cases: list[str]) -> str:
         sections = [
             ("articles", "\n".join(articles) or "該当なし"),
             ("cases", "\n".join(cases) or "該当なし"),

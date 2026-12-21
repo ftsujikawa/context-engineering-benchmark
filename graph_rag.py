@@ -7,7 +7,7 @@ import os
 import uuid
 from collections import defaultdict
 from dataclasses import dataclass
-from typing import Dict, List, Tuple
+from typing import Tuple
 
 import anthropic
 import networkx as nx
@@ -49,7 +49,7 @@ class Ticket:
 class GraphAnswer:
     """回答と、回答のために渡した問い合わせ番号（関連度の高い順）"""
     text: str
-    ticket_ids: List[str]
+    ticket_ids: list[str]
 
 
 # 架空の社内ツールの問い合わせ記録
@@ -89,7 +89,7 @@ TICKETS = [
 
 
 class GraphRAG:
-    def __init__(self, client: anthropic.Anthropic, tickets: List[Ticket],
+    def __init__(self, client: anthropic.Anthropic, tickets: list[Ticket],
                  min_similarity: float = MIN_SIMILARITY):
         self._validate_tickets(tickets)
         self.client = client
@@ -97,7 +97,7 @@ class GraphRAG:
         self._tickets = {ticket.id: ticket for ticket in tickets}
         self._graph = self._build_graph(tickets)
         # 検索結果の文書から問い合わせ番号を引く（同じ症状の記録が複数あってもよい）
-        self._ids_by_symptom: Dict[str, List[str]] = defaultdict(list)
+        self._ids_by_symptom: dict[str, list[str]] = defaultdict(list)
         for ticket in tickets:
             self._ids_by_symptom[f"{ticket.product}: {ticket.symptom}"].append(ticket.id)
         self._search = RAGSystem()
@@ -106,7 +106,7 @@ class GraphRAG:
         )
 
     @staticmethod
-    def _validate_tickets(tickets: List[Ticket]) -> None:
+    def _validate_tickets(tickets: list[Ticket]) -> None:
         if not tickets:
             raise ValueError("tickets must not be empty")
         ids = [ticket.id for ticket in tickets]
@@ -119,7 +119,7 @@ class GraphRAG:
                 raise ValueError(f"{ticket.id}: unknown related tickets {unknown}")
 
     @staticmethod
-    def _build_graph(tickets: List[Ticket]) -> nx.Graph:
+    def _build_graph(tickets: list[Ticket]) -> nx.Graph:
         """問い合わせ同士を、関連の記載と共通の原因でつなぐ
 
         製品ではつながない。製品は多くの問い合わせと結び付くため、
@@ -133,9 +133,9 @@ class GraphRAG:
                 graph.add_edge(("ticket", ticket.id), ("ticket", related_id))
         return graph
 
-    def retrieve(self, question: str) -> List[Ticket]:
+    def retrieve(self, question: str) -> list[Ticket]:
         """質問に関連する問い合わせを、関連度の高い順に返す（APIは呼ばない）"""
-        scores: Dict[str, float] = {}
+        scores: dict[str, float] = {}
         for document, similarity in self._search.search_with_scores(question, SEED_TOP_K):
             if similarity < self.min_similarity:
                 continue
@@ -165,7 +165,7 @@ class GraphRAG:
         return GraphAnswer(text, [ticket.id for ticket in tickets])
 
     @staticmethod
-    def _build_prompt(question: str, tickets: List[Ticket]) -> str:
+    def _build_prompt(question: str, tickets: list[Ticket]) -> str:
         records = "\n\n".join(
             f"[{t.id}] 製品: {t.product}\n症状: {t.symptom}\n"
             f"原因: {t.cause}\n対処: {t.solution}"

@@ -11,7 +11,7 @@
 """
 import json
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Optional
 
 SUPPORTED_STRATEGIES = ("zero", "rag")
 
@@ -26,7 +26,7 @@ class ExperimentConfig:
         self.validate()
 
     @staticmethod
-    def _default_config() -> Dict[str, Any]:
+    def _default_config() -> dict[str, Any]:
         return {
             "models": ["claude-haiku-5-5", "claude-sonnet-5-5"],
             "context_strategies": ["zero", "rag"],
@@ -34,7 +34,7 @@ class ExperimentConfig:
         }
 
     @staticmethod
-    def _load(config_file: str) -> Dict[str, Any]:
+    def _load(config_file: str) -> dict[str, Any]:
         try:
             loaded = json.loads(Path(config_file).read_text(encoding='utf-8-sig'))
         except ValueError as e:  # 文字コードやJSONの誤り
@@ -77,10 +77,10 @@ class ExperimentConfig:
         if len(set(names)) != len(names):
             raise ValueError(f"{key} has duplicates: {names!r}")
 
-    def get_models(self) -> List[str]:
+    def get_models(self) -> list[str]:
         return self.config["models"]
 
-    def get_context_strategies(self) -> List[str]:
+    def get_context_strategies(self) -> list[str]:
         return self.config["context_strategies"]
 
     def get_top_k(self) -> int:

@@ -2,7 +2,7 @@
 import asyncio
 from concurrent.futures import ThreadPoolExecutor
 from functools import partial
-from typing import Any, Callable, Dict, List, Optional, TYPE_CHECKING
+from typing import Any, Callable, Optional, TYPE_CHECKING
 
 from benchmark import ContextEngineeringBenchmark
 
@@ -29,9 +29,9 @@ class ParallelBenchmark:
         self.benchmark = ContextEngineeringBenchmark(api_key=api_key, monitor=monitor)
 
     async def run_parallel_experiment(
-        self, model: str, test_cases: List[Dict], strategy: str = "zero",
-        knowledge_base: Optional[List[str]] = None, top_k: int = 3
-    ) -> List[Dict]:
+        self, model: str, test_cases: list[dict], strategy: str = "zero",
+        knowledge_base: Optional[list[str]] = None, top_k: int = 3
+    ) -> list[dict]:
         """1つのモデルと条件（zero / rag）を測定し、質問と同じ順で全件を返す
 
         APIエラーになった質問も除かず、score が None の結果として返す。
@@ -49,9 +49,9 @@ class ParallelBenchmark:
             executor.shutdown(wait=True, cancel_futures=True)
 
     def _prepare_jobs(
-        self, model: str, test_cases: List[Dict], strategy: str,
-        knowledge_base: Optional[List[str]], top_k: int
-    ) -> List[Callable[[], Dict[str, Any]]]:
+        self, model: str, test_cases: list[dict], strategy: str,
+        knowledge_base: Optional[list[str]], top_k: int
+    ) -> list[Callable[[], dict[str, Any]]]:
         """入力の検証と文書の検索を先に済ませ、API呼び出しだけを並列実行用に残す"""
         cases = self.benchmark._validate_test_cases(test_cases)
         if strategy == "zero":

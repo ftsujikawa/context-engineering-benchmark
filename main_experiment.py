@@ -3,7 +3,7 @@ import argparse
 import importlib.util
 import os
 import sys
-from typing import Dict, List, Optional
+from typing import Optional
 
 import pandas as pd
 from dotenv import load_dotenv
@@ -21,7 +21,7 @@ RAG_PACKAGES = {
 }
 
 
-def check_packages(strategies: List[str]) -> None:
+def check_packages(strategies: list[str]) -> None:
     """測定の途中で止まって料金が無駄にならないよう、不足を先に検出する"""
     if "rag" not in strategies:
         return
@@ -37,7 +37,7 @@ def check_packages(strategies: List[str]) -> None:
 
 
 def run_strategy(benchmark: ContextEngineeringBenchmark, strategy: str,
-                 model: str, top_k: int) -> List[Dict]:
+                 model: str, top_k: int) -> list[dict]:
     if strategy == "zero":
         return benchmark.run_zero_context_test(model, test_cases)
     if strategy == "rag":
@@ -45,7 +45,7 @@ def run_strategy(benchmark: ContextEngineeringBenchmark, strategy: str,
     raise ValueError(f"unsupported context strategy {strategy!r}")
 
 
-def run_full_experiment(config: Optional[ExperimentConfig] = None) -> List[Dict]:
+def run_full_experiment(config: Optional[ExperimentConfig] = None) -> list[dict]:
     config = config or ExperimentConfig()
     config.validate()
     check_packages(config.get_context_strategies())
@@ -68,7 +68,7 @@ def run_full_experiment(config: Optional[ExperimentConfig] = None) -> List[Dict]
 
 
 def run_models(benchmark: ContextEngineeringBenchmark,
-               config: ExperimentConfig) -> List[Dict]:
+               config: ExperimentConfig) -> list[dict]:
     all_results = []
     for model in config.get_models():
         print(f"Testing {model}...")

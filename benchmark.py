@@ -3,7 +3,7 @@ import re
 import time
 import unicodedata
 import uuid
-from typing import List, Dict, Any, Optional, Tuple, TYPE_CHECKING
+from typing import Any, Optional, Tuple, TYPE_CHECKING
 
 import anthropic
 
@@ -63,13 +63,13 @@ class ContextEngineeringBenchmark:
         # chromadbの領域はプロセス内で共有されるため、他のインスタンスと名前を分ける
         self._collection_name = f"benchmark-{uuid.uuid4().hex}"
 
-    def run_zero_context_test(self, model: str, test_cases: List[Dict]) -> List[Dict]:
+    def run_zero_context_test(self, model: str, test_cases: list[dict]) -> list[dict]:
         """ゼロコンテキストでのベースライン測定"""
         test_cases = self._validate_test_cases(test_cases)
         return [self._run_zero_case(model, case) for case in test_cases]
 
-    def run_rag_test(self, model: str, test_cases: List[Dict],
-                     knowledge_base: List[str], top_k: int = 3) -> List[Dict]:
+    def run_rag_test(self, model: str, test_cases: list[dict],
+                     knowledge_base: list[str], top_k: int = 3) -> list[dict]:
         """RAG適用での測定（top_k: 1問あたりに渡す文書の最大数）"""
         test_cases = self._validate_test_cases(test_cases)
         retrieved = self._retrieve_documents(test_cases, knowledge_base, top_k)
@@ -78,8 +78,8 @@ class ContextEngineeringBenchmark:
             for case, scored_docs in zip(test_cases, retrieved)
         ]
 
-    def _retrieve_documents(self, test_cases: List[Dict], knowledge_base: List[str],
-                            top_k: int) -> List[List[Tuple[str, float]]]:
+    def _retrieve_documents(self, test_cases: list[dict], knowledge_base: list[str],
+                            top_k: int) -> list[list[Tuple[str, float]]]:
         """文書データベースを作り、各ケースの関連文書を検索する
 
         データベースを作り直すので、複数のスレッドから同時に呼び出さないこと。
@@ -91,7 +91,7 @@ class ContextEngineeringBenchmark:
             for case in test_cases
         ]
 
-    def _run_zero_case(self, model: str, case: Dict) -> Dict[str, Any]:
+    def _run_zero_case(self, model: str, case: dict) -> dict[str, Any]:
         """コンテキストなしで1件を測定する（並列に呼び出せる）"""
         return self._record({
             'model': model,
@@ -101,8 +101,8 @@ class ContextEngineeringBenchmark:
             'expected': case['expected']
         })
 
-    def _run_rag_case(self, model: str, case: Dict,
-                      scored_docs: List[Tuple[str, float]]) -> Dict[str, Any]:
+    def _run_rag_case(self, model: str, case: dict,
+                      scored_docs: list[Tuple[str, float]]) -> dict[str, Any]:
         """検索済みの文書を渡して1件を測定する（並列に呼び出せる）"""
         relevant_docs = [doc for doc, _ in scored_docs]
         context = self._build_context(relevant_docs)
@@ -117,11 +117,11 @@ class ContextEngineeringBenchmark:
             'top_similarity': scored_docs[0][1]
         })
 
-    def _record(self, result: Dict[str, Any]) -> Dict[str, Any]:
+    def _record(self, result: dict[str, Any]) -> dict[str, Any]:
         self.results.append(copy.deepcopy(result))
         return result
 
-    def _run_case(self, model: str, case: Dict, context: str) -> Dict[str, Any]:
+    def _run_case(self, model: str, case: dict, context: str) -> dict[str, Any]:
         """1件を実行して採点し、監視があれば応答時間（SDKの再試行を含む）と成否を記録する"""
         started = time.perf_counter()
         outcome = self._call_and_score(model, case, context)
@@ -133,7 +133,7 @@ class ContextEngineeringBenchmark:
             )
         return outcome
 
-    def _call_and_score(self, model: str, case: Dict, context: str) -> Dict[str, Any]:
+    def _call_and_score(self, model: str, case: dict, context: str) -> dict[str, Any]:
         """1件を実行して採点する。
 
         呼び出しに失敗した場合は score を None にし、0点の回答と区別する。
@@ -161,7 +161,7 @@ class ContextEngineeringBenchmark:
         }
 
     @staticmethod
-    def _token_counts(usage: Any) -> Dict[str, int]:
+    def _token_counts(usage: Any) -> dict[str, int]:
         """APIが返した実際のトークン数（output_tokensは思考の分も含む）"""
         return {
             'input_tokens': usage.input_tokens,
@@ -186,7 +186,7 @@ class ContextEngineeringBenchmark:
             raise UnusableResponseError(message.stop_reason, text, message.usage)
         return text, message.usage
 
-    def _validate_test_cases(self, test_cases: List[Dict]) -> List[Dict]:
+    def _validate_test_cases(self, test_cases: list[dict]) -> list[dict]:
         """API料金が発生する前に、採点できないケースや監視の開始忘れを検出する"""
         if self.monitor is not None and self.monitor.start_time is None:
             raise RuntimeError("monitor.start_experiment() must be called first")
@@ -215,20 +215,20 @@ class ContextEngineeringBenchmark:
                 )
         return cases
 
-    def _evaluate_response(self, response: str, expected: Dict) -> float:
+    def _evaluate_response(self, response: str, expected: dict) -> float:
         """レスポンス評価（カスタマイズ可能）"""
         # 簡単な例: キーワード一致ベースのスコア
         keywords = expected['keywords']
         matches = sum(1 for kw in keywords if contains_term(response, kw))
         return matches / len(keywords)
 
-    def _build_context(self, relevant_docs: List[str]) -> str:
+    def _build_context(self, relevant_docs: list[str]) -> str:
         """検索結果を1つのコンテキスト文字列にまとめる"""
         return "\n\n".join(
             f"[文書{i}]\n{doc}" for i, doc in enumerate(relevant_docs, start=1)
         )
 
-    def _get_rag_system(self, knowledge_base: List[str]) -> Any:
+    def _get_rag_system(self, knowledge_base: list[str]) -> Any:
         from rag_system import RAGSystem
         # モデルの読み込み（初回はダウンロード）の前に、入力の誤りを検出する
         RAGSystem.validate_documents(knowledge_base)
