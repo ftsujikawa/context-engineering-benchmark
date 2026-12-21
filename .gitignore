@@ -1,0 +1,27 @@
+# APIキー
+.env
+
+# 仮想環境（.venv と、リポジトリのルート自体に作られたvenv）
+.venv/
+/bin/
+/etc/
+/include/
+/lib/
+/lib64
+/share/
+/pyvenv.cfg
+
+# Pythonとツールのキャッシュ
+__pycache__/
+*.py[cod]
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+
+# 実験の出力（再実行すると上書きされる）
+/results_*.csv
+/experiment_results.png
+/experiment.log
+
+# エディタの個人設定
+.vscode/
