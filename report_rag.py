@@ -7,7 +7,7 @@ import os
 import re
 import uuid
 from dataclasses import dataclass
-from typing import Dict, List, Optional, Set, Tuple
+from typing import Optional, Set, Tuple
 
 import anthropic
 import pandas as pd
@@ -57,7 +57,7 @@ class Report:
     text: str
     facts: str
     template: str
-    unverified_numbers: List[str]
+    unverified_numbers: list[str]
 
 
 def extract_numbers(text: str) -> Set[Tuple[float, str]]:
@@ -68,7 +68,7 @@ def extract_numbers(text: str) -> Set[Tuple[float, str]]:
     }
 
 
-def find_unverified_numbers(text: str, facts: str) -> List[str]:
+def find_unverified_numbers(text: str, facts: str) -> list[str]:
     """factsにない数字を返す（増減の向きや、どの項目の値かまでは検証しない）"""
     unknown = extract_numbers(text) - extract_numbers(facts)
     return [f"{number:g}{unit}" for number, unit in sorted(unknown)]
@@ -89,7 +89,7 @@ def describe_change(change: float, unit: str) -> str:
 
 class ReportRAG:
     def __init__(self, client: anthropic.Anthropic, data: pd.DataFrame,
-                 templates: List[str]):
+                 templates: list[str]):
         self._validate_data(data)
         RAGSystem.validate_documents(templates)
         with_digits = [t for t in templates if re.search(r"\d", t)]
@@ -157,7 +157,7 @@ class ReportRAG:
         return rows if region is None else rows[rows["region"] == region]
 
     @staticmethod
-    def _summarize(rows: pd.DataFrame) -> Dict[str, float]:
+    def _summarize(rows: pd.DataFrame) -> dict[str, float]:
         """件数の合計と、完了件数に対する率（%）"""
         totals = {label: int(rows[column].sum()) for column, label in COUNT_COLUMNS.items()}
         completed = totals["完了件数"]
