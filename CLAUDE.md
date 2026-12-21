@@ -11,8 +11,6 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 README の「5段階のコンテキスト戦略」とその結果は、書籍の実験についての説明です。`src/` が実装している戦略は `zero` と `rag` の2つだけです（`custom_config.SUPPORTED_STRATEGIES`）。`results/*.md` も書籍の実験のレポートで、`src/` の出力ではありません。
 
-README のクイックスタートにある `python code/run_experiment.py` は、存在しないファイルを指しています。
-
 ## 環境とコマンド
 
 `.venv/bin/python`（Python 3.14）を使います。リポジトリのルート自体もvenvになっていて（`bin/`、`lib/`、`pyvenv.cfg`）、`.gitignore` が `*` です。下の「Gitの運用」を参照してください。

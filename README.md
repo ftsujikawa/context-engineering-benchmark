@@ -91,8 +91,11 @@ python src/access_test.py
 # APIキーを設定
 export ANTHROPIC_API_KEY=your_key_here
 
-# 実験を実行
-python code/run_experiment.py
+# 実験を実行(APIを40回呼び出します)
+python src/main_experiment.py
+
+# 結果を集計し、グラフを作成
+python src/analysis.py
 ```
 
 ### ゼロコンテキストとRAGの比較(benchmark.py)
