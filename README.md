@@ -79,7 +79,7 @@ python access_test.py
 | `AuthenticationError` | APIキーが間違っている、または無効になっている |
 | `APIConnectionError` | ネットワークに接続できない |
 
-`.env` を読み込むのは `access_test.py` と `main_experiment.py` です。ほかのコード例では、環境変数を設定するか、`parallel_experiment.py` の例のように `load_dotenv()` を呼び出してください。
+`.env` を読み込むのは、`access_test.py`、`main_experiment.py`、`parallel_experiment.py` をコマンドとして実行した場合です。ほかのコード例では、環境変数を設定するか、下の `parallel_experiment.py` のコード例のように `load_dotenv()` を呼び出してください。
 
 ## 使い方
 
@@ -182,6 +182,19 @@ python main_experiment.py --config my_experiment_config.json
 ### API呼び出しの並列実行(parallel_experiment.py)
 
 `ParallelBenchmark` を使うと、複数の質問を同時にAPIへ送り、測定時間を短縮できます。料金の計算方法は変わりません。
+
+コマンドとして実行すると、設定のモデルと条件(zero / rag)を順に測定し、条件ごとに件数・エラー数・平均スコア・所要時間を表示します。
+
+```bash
+python parallel_experiment.py
+python parallel_experiment.py --config my_experiment_config.json --max-concurrent 3
+```
+
+- `--config` は `main_experiment.py` と同じ設定ファイルです。既定の設定では、APIを40回呼び出します。
+- `--max-concurrent` は同時に送るリクエスト数です(既定値は5)。
+- 結果はCSVにもログにも保存しません。`main_experiment.py` の結果ファイルは上書きされません。結果を保存・分析したい場合は、`main_experiment.py` を使ってください。
+
+Pythonのコードから使う場合は、次のように書きます。
 
 ```python
 import asyncio
