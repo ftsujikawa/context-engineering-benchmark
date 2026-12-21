@@ -1,8 +1,9 @@
 # parallel_experiment.py
 import asyncio
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from functools import partial
-from typing import Any, Callable, TYPE_CHECKING
+from typing import Any, TYPE_CHECKING
 
 from benchmark import ContextEngineeringBenchmark
 
