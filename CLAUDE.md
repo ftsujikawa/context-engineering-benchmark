@@ -2,66 +2,76 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-## What this repository is
+## このリポジトリについて
 
-Companion code for the book 「LLMを『嘘つき』から『専門家』に変える技術 — Context Engineering実践入門」. It has two independent parts:
+書籍「LLMを『嘘つき』から『専門家』に変える技術 — Context Engineering実践入門」のコードです。互いに独立した2つの部分からなります。
 
-- `code/` — the book's code blocks, one file per block (`ch06-rag_block9.py`, …). They are illustrative and mostly do not run on their own. **Never edit them**; runnable versions live in `src/` and say which block they are based on in their module docstring.
-- `src/` — runnable experiment code: a zero-context vs RAG benchmark, plus three RAG examples (support, graph, report).
+- `code/`: 書籍のコードブロックを、1ブロック1ファイルで置いたもの（`ch06-rag_block9.py` など）。説明用で、ほとんどは単体では動きません。動く形にしたものは `src/` にあり、どのブロックをもとにしたかをモジュールのdocstringに書いています。
+- `src/`: 動く実験コード。ゼロコンテキストとRAGを比べるベンチマークと、RAGの例3つ（サポート、グラフ、レポート）があります。
 
-The README's "5段階のコンテキスト戦略" and its findings describe the book's experiment. `src/` implements only two strategies, `zero` and `rag` (`custom_config.SUPPORTED_STRATEGIES`). `results/*.md` are reports about the book's experiment, not outputs of `src/`.
+README の「5段階のコンテキスト戦略」とその結果は、書籍の実験についての説明です。`src/` が実装している戦略は `zero` と `rag` の2つだけです（`custom_config.SUPPORTED_STRATEGIES`）。`results/*.md` も書籍の実験のレポートで、`src/` の出力ではありません。
 
-The README's quick-start line `python code/run_experiment.py` refers to a file that does not exist.
+README のクイックスタートにある `python code/run_experiment.py` は、存在しないファイルを指しています。
 
-## Environment and commands
+## 環境とコマンド
 
-Use `.venv/bin/python` (Python 3.14). The repository root is itself also a venv (`bin/`, `lib/`, `pyvenv.cfg`), and its `.gitignore` is `*` — see Git below.
+`.venv/bin/python`（Python 3.14）を使います。リポジトリのルート自体もvenvになっていて（`bin/`、`lib/`、`pyvenv.cfg`）、`.gitignore` が `*` です。下の「Gitの運用」を参照してください。
 
-The API key comes from `ANTHROPIC_API_KEY` or a `.env` at the repository root. Run every command from the repository root: modules import each other by bare name (`from benchmark import ...`), which works because `python src/x.py` puts `src/` on `sys.path`. Output files go to the current directory.
+APIキーは、環境変数 `ANTHROPIC_API_KEY` か、リポジトリのルートの `.env` から読み込みます。コマンドはすべてリポジトリのルートで実行します。モジュールどうしは `from benchmark import ...` のように名前でimportしており、`python src/x.py` で実行すると `src/` が `sys.path` に入るため動きます。出力ファイルは、実行したフォルダに保存されます。
 
 ```bash
-.venv/bin/python src/access_test.py              # check the key and connection (1 API call)
-.venv/bin/python src/main_experiment.py          # 2 models × zero/rag × 10 questions = 40 API calls
-.venv/bin/python src/main_experiment.py --config my.json   # only the keys you want to change: models, context_strategies, top_k
-.venv/bin/python src/analysis.py                 # local: summary, cost, experiment_results.png
-.venv/bin/python src/parallel_experiment.py [--config my.json] [--max-concurrent N]   # prints a summary only, saves nothing
-.venv/bin/python src/support_rag.py              # 2 API calls; graph_rag.py and report_rag.py make 1 each
-PYTHONPATH=src .venv/bin/python my_script.py     # code that imports from src/
+.venv/bin/python src/access_test.py              # APIキーと接続の確認（APIを1回呼び出す）
+.venv/bin/python src/main_experiment.py          # 2モデル × zero/rag × 10問 = APIを40回呼び出す
+.venv/bin/python src/main_experiment.py --config my.json   # 変えたい項目だけを書く: models, context_strategies, top_k
+.venv/bin/python src/analysis.py                 # API呼び出しなし: 集計、コスト、experiment_results.png
+.venv/bin/python src/parallel_experiment.py [--config my.json] [--max-concurrent N]   # 要約を表示するだけで、何も保存しない
+.venv/bin/python src/support_rag.py              # APIを2回呼び出す。graph_rag.py と report_rag.py は1回ずつ
+PYTHONPATH=src .venv/bin/python my_script.py     # src/ をimportするコードを実行する
 ```
 
-`main_experiment.py` **overwrites** `results_<model>.csv` and appends to `experiment.log`; `analysis.py` overwrites `experiment_results.png`. None of these are tracked by git, so copy them elsewhere before re-running if they need to be kept.
+`main_experiment.py` は `results_<モデル名>.csv` を**上書き**し、`experiment.log` に追記します。`analysis.py` は `experiment_results.png` を上書きします。どれもgitで管理していないため、残したい場合は再実行の前に別の場所へコピーしてください。
 
-There are no tests and no `requirements.txt`, by design (see the README note). Ruff runs in the editor only and is not installed on the command line. Most modules have no `__main__` block; to check one, import it and call it.
+テストと `requirements.txt` は、意図的に置いていません（README の注記を参照）。Ruffはエディタでだけ動き、コマンドラインにはインストールされていません。ほとんどのモジュールには `__main__` ブロックがないので、動作を確かめるときはimportして呼び出します。
 
-If `load_dotenv()` is called from code piped on stdin (`python - <<EOF`), it raises `AssertionError`. Use `load_dotenv(".env")` there.
+標準入力から渡したコード（`python - <<EOF`）で `load_dotenv()` を呼ぶと、`AssertionError` になります。その場合は `load_dotenv(".env")` を使ってください。
 
-## Architecture
+## アーキテクチャ
 
-**Benchmark flow.** `main_experiment.py` reads `ExperimentConfig` (`custom_config.py`; unknown keys and bad values are rejected) and runs `ContextEngineeringBenchmark` (`benchmark.py`) over `test_dataset.py` (10 fictional documents and 10 questions) for each model and strategy, one model at a time. `parallel_experiment.ParallelBenchmark` reuses the same benchmark object. It validates input and retrieves documents first, then sends only the API calls in parallel through a thread pool. Results come back in question order.
+**ベンチマークの流れ。** `main_experiment.py` は `ExperimentConfig`（`custom_config.py`。未知の項目や不正な値はエラーになる）を読み込みます。そして `test_dataset.py`（架空の10文書と10問）を対象に、モデルと戦略ごとに `ContextEngineeringBenchmark`（`benchmark.py`）を実行します。モデルは1つずつ順に測定します。`parallel_experiment.ParallelBenchmark` も同じベンチマークのオブジェクトを使います。入力の検証と文書の検索を先に済ませ、API呼び出しだけをスレッドプールで並列に送ります。結果は質問と同じ順で返ります。
 
-**Scoring.** A score is the fraction of `expected['keywords']` found in the answer by `benchmark.contains_term`. That function normalizes with NFKC, lower-cases, removes thousands separators, and refuses partial number matches (`37日` does not match inside `137日`). `rag_impl.EvaluationMetrics` and `domain_evaluator.py` build on it.
-- An answer is scored only if `stop_reason` is in `COMPLETE_STOP_REASONS`. Otherwise `UnusableResponseError` is raised and the row is kept with `score=None` and an `error`.
-- Averages must skip `None` scores; `analysis.py` reports them as `unscored`.
-- Because matching is by keyword, a zero-context answer can score by chance when a keyword is a common word, e.g. `火曜` / `木曜` in q07.
+**採点。** スコアは、`expected['keywords']` のうち回答に含まれるものの割合です。含まれるかどうかは `benchmark.contains_term` で調べます。この関数はNFKC正規化、小文字化、桁区切りの除去を行い、数字の部分一致は認めません（`137日` の中の `37日` は一致しない）。`rag_impl.EvaluationMetrics` と `domain_evaluator.py` も、この関数を使っています。
+- 採点するのは、`stop_reason` が `COMPLETE_STOP_REASONS` に含まれる回答だけです。それ以外は `UnusableResponseError` になり、その行は `score=None` と `error` を持ったまま残ります。
+- 平均を計算するときは、`None` のスコアを除いてください。`analysis.py` は、これを `unscored` として数えます。
+- キーワードの一致で採点するため、キーワードがよく使われる語の場合、ゼロコンテキストの回答でも偶然点数が付くことがあります（例: q07の `火曜` / `木曜`）。
 
-**Retrieval.** `rag_system.RAGSystem` uses `intfloat/multilingual-e5-small`, pinned to `EMBEDDING_REVISION`, with an in-memory chromadb.
-- E5 needs the `query: ` and `passage: ` prefixes.
-- Documents over the model's 512-token limit are rejected rather than silently truncated.
-- chromadb's in-memory store is shared within a process, so each user picks its own collection name. `benchmark.py` uses a uuid.
-- The model loads lazily: `benchmark.py` imports `rag_system` only when RAG is first used.
-- Raw cosine similarities are high even for unrelated text (about 0.85), so compare them relative to each other, not as absolute values.
+**検索。** `rag_system.RAGSystem` は、`EMBEDDING_REVISION` で版を固定した `intfloat/multilingual-e5-small` と、メモリ上のchromadbを使います。
+- E5では、`query: ` と `passage: ` の接頭辞が必要です。
+- 埋め込みモデルの上限（512トークン）を超える文書は、黙って切り捨てずにエラーにします。
+- chromadbのメモリ上の領域は、同じプロセスの中で共有されます。そのため、使う側ごとにコレクション名を分けます。`benchmark.py` はuuidを使っています。
+- 埋め込みモデルは必要になるまで読み込みません。`benchmark.py` は、RAGを初めて使うときに `rag_system` をimportします。
+- コサイン類似度の値は、無関係な文どうしでも高く出ます（0.85程度）。絶対値ではなく、相対的に比べてください。
 
-**RAG examples.** `support_rag.py`, `graph_rag.py` and `report_rag.py` each wrap `RAGSystem` and call the model through `llm_client.generate_text`. That function holds the single `MODEL` setting for all three and raises the same `UnusableResponseError`. Each has a `main()` with sample data.
-- `support_rag.py`: its prompt forbids contact details that are not in the retrieved text.
-- `graph_rag.py`: follows ticket links with networkx.
-- `report_rag.py`: computes figures with pandas first, then flags numbers in the report that are not among them.
+**RAGの例。** `support_rag.py`、`graph_rag.py`、`report_rag.py` は、どれも `RAGSystem` を使い、`llm_client.generate_text` でモデルを呼び出します。3つの例で使うモデルは、この関数のファイルの `MODEL` でまとめて決まり、エラーも同じ `UnusableResponseError` になります。どの例にも、サンプルデータで動く `main()` があります。
+- `support_rag.py`: 検索した情報にない連絡先を書かないよう、プロンプトで指示しています。
+- `graph_rag.py`: networkxで問い合わせ記録のつながりをたどります。
+- `report_rag.py`: 先にpandasで数値を計算し、レポートの中で計算済みの値にない数字を検出します。
 
-**Costs.** `analysis.PRICING` holds per-model prices with the date they were checked. Add an entry there before analysing a new model.
+**料金。** `analysis.PRICING` には、モデルごとの料金と、それを確認した日付があります。新しいモデルを分析する前に、ここに追加してください。
 
-## Git workflow
+## Gitの運用
 
-- Remotes: `fork` is the user's fork, which `main` tracks. `origin` is the upstream book repository, so never push or open PRs there unless asked.
-- Changes go on a new branch, are pushed to `fork`, and land through a PR into `fork`'s `main`, merged with a merge commit. Afterwards, switch to `main`, pull, and delete the branch locally and on `fork`.
-- Commit messages follow Conventional Commits, written in Japanese (`refactor: …`, `docs: …`). Code and the matching README change go in separate commits.
-- `.gitignore` is `*`, so `git add <path>` refuses files. Stage changes to tracked files with `git add -u`. A new file needs `git add -f`, and it will not appear in `git status` until then.
-- The README documents every script in `src/`. Update it in the same PR when commands, outputs or behaviour change.
+- リモート: `fork` はユーザーのフォークで、`main` はこれを追跡しています。`origin` は書籍の元のリポジトリです。
+- 変更は新しいブランチで行い、`fork` にpushして、`fork` の `main` へのPRで取り込みます。マージはマージコミットで行います。マージしたら `main` に切り替えてpullし、ブランチをローカルと `fork` の両方から削除します。
+- コミットメッセージは、Conventional Commitsの形式で日本語で書きます（`refactor: …`、`docs: …`）。コードの変更と、それに合わせたREADMEの変更は、別々のコミットにします。
+- `.gitignore` が `*` のため、`git add <パス>` は拒否されます。追跡済みのファイルの変更は `git add -u` でステージします。新しいファイルは `git add -f` が必要で、それまでは `git status` にも表示されません。
+- README には `src/` のすべてのスクリプトの説明があります。コマンド、出力、動作を変えたときは、同じPRでREADMEも更新してください。
+
+## やってはいけないこと
+
+- `code/` のファイルを変更しない。書籍のコードブロックそのものです。直したい点があっても、`src/` 側に動く形で書きます。
+- 頼まれない限り、`origin`（書籍の元のリポジトリ）へのpush、PRの作成、Issueの投稿をしない。
+- `main` に直接コミットやpushをしない。必ずブランチを作り、`fork` へのPRで取り込みます。
+- 頼まれない限り、PRをマージしない。
+- `git add -A`、`git add .`、`git add -f <フォルダ>` をしない。ルートはvenvなので、`bin/`、`lib/`、`.venv/` や `.env` までコミットされます。追跡済みのファイルは `git add -u`、新しいファイルは `git add -f <ファイル名>` で1つずつ追加します。
+- `results_*.csv`、`experiment_results.png`、`experiment.log` を退避せずに、`main_experiment.py` や `analysis.py` を再実行しない。どれもgitで管理していないため、上書きすると元に戻せません。
+- `rag_system.EMBEDDING_REVISION` や `EMBEDDING_MODEL` を、理由なく変えない。検索結果が変わり、以前の結果と比べられなくなります。
