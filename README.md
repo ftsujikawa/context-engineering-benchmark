@@ -68,7 +68,7 @@ ANTHROPIC_API_KEY=your_key_here
 
 ```bash
 # APIを1回呼び出します
-python access_test.py
+python src/access_test.py
 ```
 
 「接続成功」と表示されれば準備完了です。「接続失敗」の場合は、続けて表示される原因を確認してください。
@@ -83,6 +83,10 @@ python access_test.py
 
 ## 使い方
 
+コードは `src/` にあります。コマンドは、リポジトリのルートで `python src/main_experiment.py` のように実行します。結果のファイル(`results_*.csv`、`experiment_results.png`、`experiment.log`)は、実行したフォルダ(ルート)に保存されます。
+
+以下のPythonのコード例は、`src/` のモジュールをimportします。`src/` をimportのパスに加えて実行してください(例: `PYTHONPATH=src python my_script.py`)。
+
 ```bash
 # APIキーを設定
 export ANTHROPIC_API_KEY=your_key_here
@@ -93,7 +97,7 @@ python code/run_experiment.py
 
 ### ゼロコンテキストとRAGの比較(benchmark.py)
 
-リポジトリのルートで実行します。質問1件につき、測定ごとにAPIを1回呼び出します。
+リポジトリのルートで、`src/` をimportのパスに加えて実行します。質問1件につき、測定ごとにAPIを1回呼び出します。
 
 ```python
 import os
@@ -134,10 +138,10 @@ RAG測定では、次の点に注意してください。
 
 ```bash
 # 実験を実行(既定の設定ではAPIを40回呼び出します)
-python main_experiment.py
+python src/main_experiment.py
 
 # 点数とコストを集計し、グラフを保存
-python analysis.py
+python src/analysis.py
 ```
 
 結果はモデルごとに `results_<モデル名>.csv`、グラフは `experiment_results.png` に保存されます。**再実行すると上書きされる**ため、残したい結果は別名で保存してください。`analysis.py` は `results_*.csv` をすべて読み込むので、別名は `results_` 以外で始めるか、別のフォルダに移してください。
@@ -153,7 +157,7 @@ python analysis.py
 ```
 
 ```bash
-python main_experiment.py --config my_experiment_config.json
+python src/main_experiment.py --config my_experiment_config.json
 ```
 
 | 項目 | 内容 | 既定値 |
@@ -186,8 +190,8 @@ python main_experiment.py --config my_experiment_config.json
 コマンドとして実行すると、設定のモデルと条件(zero / rag)を順に測定し、条件ごとに件数・エラー数・平均スコア・所要時間を表示します。
 
 ```bash
-python parallel_experiment.py
-python parallel_experiment.py --config my_experiment_config.json --max-concurrent 3
+python src/parallel_experiment.py
+python src/parallel_experiment.py --config my_experiment_config.json --max-concurrent 3
 ```
 
 - `--config` は `main_experiment.py` と同じ設定ファイルです。既定の設定では、APIを40回呼び出します。
@@ -278,7 +282,7 @@ monitor.finish_experiment()
 
 ```bash
 # 付属の使用例を実行(APIを2回呼び出します)
-python support_rag.py
+python src/support_rag.py
 ```
 
 次の順に処理します。
@@ -327,7 +331,7 @@ print(answer.cases)     # 根拠にした事例
 pip install networkx
 
 # 付属の使用例を実行(APIを1回呼び出します)
-python graph_rag.py
+python src/graph_rag.py
 ```
 
 次の順に処理します。
@@ -375,7 +379,7 @@ print(answer.ticket_ids)  # 回答のために渡した記録の番号(関連度
 
 ```bash
 # 付属の使用例を実行(APIを1回呼び出します)
-python report_rag.py
+python src/report_rag.py
 ```
 
 次の順に処理します。
@@ -435,23 +439,24 @@ print(report.unverified_numbers)  # 確認が必要な数字(空なら、すべ�
 ```
 ├── code/          # 本書の全コードブロック(96ファイル)
 ├── results/       # 実験結果データ
-├── access_test.py         # APIキーと接続の確認
-├── benchmark.py           # ゼロコンテキストとRAGの比較
-├── rag_system.py          # benchmark.pyが使う文書検索
-├── main_experiment.py     # 実験の一括実行
-├── parallel_experiment.py # API呼び出しの並列実行
-├── support_rag.py         # 会話の流れを踏まえて答えるRAGの例
-├── graph_rag.py           # 問い合わせ記録のグラフをたどるRAGの例
-├── report_rag.py          # データからレポートを作るRAGの例
-├── llm_client.py          # 上の3つの例に共通のモデル呼び出し
-├── monitoring.py          # 実験のログの記録
-├── custom_config.py       # 実験の設定
-├── test_dataset.py        # 実験に使う質問と文書(架空)
-├── analysis.py            # 点数とコストの集計、グラフ
-├── rag_impl.py            # 評価関数(事実精度、回答完全性、類似度)
-├── domain_evaluator.py    # 分野別の簡易評価(一般、法務、技術)
-├── data_preprocessor.py   # 手持ちの文書やQ&Aの読み込み
-├── LICENSE                # MIT License
+├── src/           # 実験と例のコード
+│   ├── access_test.py         # APIキーと接続の確認
+│   ├── benchmark.py           # ゼロコンテキストとRAGの比較
+│   ├── rag_system.py          # benchmark.pyが使う文書検索
+│   ├── main_experiment.py     # 実験の一括実行
+│   ├── parallel_experiment.py # API呼び出しの並列実行
+│   ├── support_rag.py         # 会話の流れを踏まえて答えるRAGの例
+│   ├── graph_rag.py           # 問い合わせ記録のグラフをたどるRAGの例
+│   ├── report_rag.py          # データからレポートを作るRAGの例
+│   ├── llm_client.py          # 上の3つの例に共通のモデル呼び出し
+│   ├── monitoring.py          # 実験のログの記録
+│   ├── custom_config.py       # 実験の設定
+│   ├── test_dataset.py        # 実験に使う質問と文書(架空)
+│   ├── analysis.py            # 点数とコストの集計、グラフ
+│   ├── rag_impl.py            # 評価関数(事実精度、回答完全性、類似度)
+│   ├── domain_evaluator.py    # 分野別の簡易評価(一般、法務、技術)
+│   └── data_preprocessor.py   # 手持ちの文書やQ&Aの読み込み
+├── LICENSE        # MIT License
 └── README.md
 ```
 

@@ -7,7 +7,7 @@
     config.save_config("my_experiment_config.json")
 
 保存した設定での実行:
-    python main_experiment.py --config my_experiment_config.json
+    python src/main_experiment.py --config my_experiment_config.json
 """
 import json
 from pathlib import Path
