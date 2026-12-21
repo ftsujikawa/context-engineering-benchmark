@@ -79,7 +79,7 @@ python src/access_test.py
 | `AuthenticationError` | APIキーが間違っている、または無効になっている |
 | `APIConnectionError` | ネットワークに接続できない |
 
-`.env` を読み込むのは、`access_test.py`、`main_experiment.py`、`parallel_experiment.py` をコマンドとして実行した場合です。ほかのコード例では、環境変数を設定するか、下の `parallel_experiment.py` のコード例のように `load_dotenv()` を呼び出してください。
+`.env` を読み込むのは、`src/` のスクリプトをコマンドとして実行した場合です(`access_test.py`、`main_experiment.py`、`parallel_experiment.py`、`support_rag.py`、`graph_rag.py`、`report_rag.py`)。ほかのコード例では、環境変数を設定するか、下の `parallel_experiment.py` のコード例のように `load_dotenv()` を呼び出してください。`load_dotenv()` は、実行したスクリプトのフォルダから上のフォルダへ順に `.env` を探します(対話モードやJupyter Notebookでは、今いるフォルダから探します)。標準入力からコードを渡して実行する場合(`python - < script.py` など)は探せずにエラーになるため、`load_dotenv(".env")` のようにパスを指定してください。
 
 ## 使い方
 
