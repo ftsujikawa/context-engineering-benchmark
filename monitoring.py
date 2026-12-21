@@ -2,7 +2,6 @@
 import logging
 import threading
 import time
-from typing import Optional
 
 import psutil
 
@@ -20,7 +19,7 @@ class ExperimentMonitor:
         self._handler.setFormatter(logging.Formatter(LOG_FORMAT))
         self.logger.addHandler(self._handler)
         self._lock = threading.Lock()
-        self.start_time: Optional[float] = None
+        self.start_time: float | None = None
         self.api_calls = 0
         self.errors = 0
 
@@ -37,7 +36,7 @@ class ExperimentMonitor:
             )
 
     def log_api_call(self, model: str, success: bool, response_time: float,
-                     error: Optional[str] = None) -> None:
+                     error: str | None = None) -> None:
         """API呼び出しのログ（error: 失敗した理由）"""
         with self._lock:
             self._elapsed()  # 開始前なら、回数を変える前にエラーにする

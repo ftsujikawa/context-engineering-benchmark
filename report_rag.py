@@ -7,7 +7,6 @@ import os
 import re
 import uuid
 from dataclasses import dataclass
-from typing import Optional, Set, Tuple
 
 import anthropic
 import pandas as pd
@@ -48,7 +47,7 @@ REPORT_TEMPLATES = [
 class ReportRequest:
     theme: str  # 知りたいこと。ひな形の検索にも使う
     month: str  # "2026-11" の形式
-    region: Optional[str] = None  # 省略時は全地域の合計
+    region: str | None = None  # 省略時は全地域の合計
 
 
 @dataclass(frozen=True)
@@ -60,7 +59,7 @@ class Report:
     unverified_numbers: list[str]
 
 
-def extract_numbers(text: str) -> Set[Tuple[float, str]]:
+def extract_numbers(text: str) -> set[tuple[float, str]]:
     """文章中の (数値, 単位) を取り出す（桁区切りや全角/半角の違いは吸収する）"""
     return {
         (float(number), unit)
@@ -152,7 +151,7 @@ class ReportRAG:
         lines += [self._describe(name, value, before.get(name)) for name, value in now.items()]
         return "\n".join(lines)
 
-    def _select(self, month: str, region: Optional[str]) -> pd.DataFrame:
+    def _select(self, month: str, region: str | None) -> pd.DataFrame:
         rows = self._data[self._data["month"] == month]
         return rows if region is None else rows[rows["region"] == region]
 
@@ -170,7 +169,7 @@ class ReportRAG:
         }
 
     @staticmethod
-    def _describe(name: str, value: float, before: Optional[float]) -> str:
+    def _describe(name: str, value: float, before: float | None) -> str:
         is_count = isinstance(value, int)
         current_text = f"{value:,}件" if is_count else f"{value:.1f}%"
         if before is None or (is_count and before == 0):
