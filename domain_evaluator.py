@@ -1,5 +1,4 @@
 # domain_evaluator.py
-from typing import Dict
 
 from benchmark import contains_term
 from rag_impl import EvaluationMetrics
@@ -26,13 +25,13 @@ class DomainSpecificEvaluator:
             )
         self.domain = domain
 
-    def evaluate(self, response: str, expected: Dict) -> Dict[str, float]:
+    def evaluate(self, response: str, expected: dict) -> dict[str, float]:
         """ドメイン特化評価"""
         if not isinstance(response, str) or not response.strip():
             raise ValueError(f"response must be a non-empty string, got {response!r}")
         return self.evaluation_methods[self.domain](response, expected)
 
-    def _evaluate_legal(self, response: str, expected: Dict) -> Dict[str, float]:
+    def _evaluate_legal(self, response: str, expected: dict) -> dict[str, float]:
         """法務文書用評価
 
         legal_accuracy: 条文や判例の名前が含まれる割合
@@ -47,22 +46,22 @@ class DomainSpecificEvaluator:
             'risk_mentioned': 1.0 if risk_mentioned else 0.0
         }
 
-    def _evaluate_technical(self, response: str, expected: Dict) -> Dict[str, float]:
+    def _evaluate_technical(self, response: str, expected: dict) -> dict[str, float]:
         """技術文書用評価（コード要素と技術用語が含まれる割合）"""
         return self._require_scores(response, expected, {
             'code_accuracy': 'code_elements',
             'terminology': 'technical_terms'
         })
 
-    def _evaluate_general(self, response: str, expected: Dict) -> Dict[str, float]:
+    def _evaluate_general(self, response: str, expected: dict) -> dict[str, float]:
         """一般的な評価（キーワードと必須要素が含まれる割合）"""
         return self._require_scores(response, expected, {
             'relevance': 'keywords',
             'completeness': 'required_elements'
         })
 
-    def _require_scores(self, response: str, expected: Dict,
-                        criteria: Dict[str, str]) -> Dict[str, float]:
+    def _require_scores(self, response: str, expected: dict,
+                        criteria: dict[str, str]) -> dict[str, float]:
         """1つも採点できない場合は、正解データの誤りとしてエラーにする"""
         scores = self._match_ratios(response, expected, criteria)
         if not scores:
@@ -73,8 +72,8 @@ class DomainSpecificEvaluator:
         return scores
 
     @staticmethod
-    def _match_ratios(response: str, expected: Dict,
-                      criteria: Dict[str, str]) -> Dict[str, float]:
+    def _match_ratios(response: str, expected: dict,
+                      criteria: dict[str, str]) -> dict[str, float]:
         """criteria（評価名: expectedの項目名）のうち、expectedにあるものを採点する"""
         return {
             name: EvaluationMetrics.fact_accuracy(response, expected[key])
