@@ -1,5 +1,5 @@
 from functools import lru_cache
-from typing import Any, List
+from typing import Any
 
 from benchmark import contains_term
 
@@ -19,7 +19,7 @@ def _validate_text(name: str, text: str) -> None:
         raise ValueError(f"{name} must be a non-empty string, got {text!r}")
 
 
-def _match_ratio(response: str, terms: List[str]) -> float:
+def _match_ratio(response: str, terms: list[str]) -> float:
     """termsのうち、responseに含まれるものの割合（0〜1）"""
     _validate_text("response", response)
     if not isinstance(terms, (list, tuple)) or not terms:
@@ -55,12 +55,12 @@ class EvaluationMetrics:
         return float(response_emb @ expected_emb)
 
     @staticmethod
-    def fact_accuracy(response: str, facts: List[str]) -> float:
+    def fact_accuracy(response: str, facts: list[str]) -> float:
         """事実精度（簡易版）"""
         return _match_ratio(response, facts)
 
     @staticmethod
-    def response_completeness(response: str, required_elements: List[str]) -> float:
+    def response_completeness(response: str, required_elements: list[str]) -> float:
         """回答完全性（簡易版: 要素名の文字列が含まれるかだけを見る）
 
         「構文」という語を使わずに構文を説明した回答は加点されず、
